@@ -2930,6 +2930,22 @@ function runMigrations(db: Database.Database): void {
         CREATE INDEX IF NOT EXISTS idx_arte_compositions_user ON arte_compositions(user_id, saved_at);
       `);
     },
+    // 5.9.1 — Tracking en vivo: geofence enter/leave events (Colota, OwnTracks)
+    // name the zone a phone is in, and the upload log counts status records
+    // and events, so an upload with no points in it no longer reads as a loss.
+    () => {
+      const hasZone = !!db.prepare("SELECT 1 FROM pragma_table_info('tracking_devices') WHERE name = 'status_zone'").get();
+      if (!hasZone) db.exec('ALTER TABLE tracking_devices ADD COLUMN status_zone TEXT');
+      // When the last status record or event was dated: Colota sends a zone's
+      // "enter" after the points that follow it, so an event is weighed
+      // against the events before it, not against the newest point.
+      const hasEventAt = !!db.prepare("SELECT 1 FROM pragma_table_info('tracking_devices') WHERE name = 'status_event_at'").get();
+      if (!hasEventAt) db.exec('ALTER TABLE tracking_devices ADD COLUMN status_event_at TEXT');
+      // Only these statuses come from a status record; "tracking" is mostly a point's doing.
+      db.exec("UPDATE tracking_devices SET status_event_at = status_at WHERE status_event_at IS NULL AND status IN ('stopped', 'quiet', 'sleeping')");
+      const hasStatuses = !!db.prepare("SELECT 1 FROM pragma_table_info('tracking_ingests') WHERE name = 'statuses'").get();
+      if (!hasStatuses) db.exec('ALTER TABLE tracking_ingests ADD COLUMN statuses INTEGER NOT NULL DEFAULT 0');
+    },
   ];
 
   if (currentVersion < migrations.length) {

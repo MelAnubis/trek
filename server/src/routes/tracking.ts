@@ -34,6 +34,15 @@ const MAX_NAME = 60;
 function tokenFrom(req: Request): string {
   const header = req.headers.authorization;
   if (typeof header === 'string' && /^bearer /i.test(header)) return header.slice(7).trim();
+  // OwnTracks (HTTP mode) only does Basic auth: any user name, the token as
+  // the password — or as the user name, if that is where it was pasted (5.9.1).
+  if (typeof header === 'string' && /^basic /i.test(header)) {
+    const decoded = Buffer.from(header.slice(6).trim(), 'base64').toString('utf8');
+    const i = decoded.indexOf(':');
+    const user = i < 0 ? decoded : decoded.slice(0, i);
+    const pass = i < 0 ? '' : decoded.slice(i + 1);
+    return pass.startsWith('trk_') || !user.startsWith('trk_') ? pass : user;
+  }
   // Overland iOS users sometimes put the token in the URL instead.
   const q = req.query.token;
   return typeof q === 'string' ? q : '';
@@ -58,12 +67,19 @@ router.post('/tracking/overland', (req: Request, res: Response) => {
     return res.status(413).json({ result: 'too_many_points' });
   }
 
-  const result = tracking.ingestOverland(device, req.body);
+  // One endpoint, two formats (5.9.1): Overland batches (Overland, Colota in
+  // batch sync) and single messages (OwnTracks in HTTP mode, Colota in instant
+  // sync). Each gets the answer its app takes as delivered: Overland's
+  // {"result":"ok"}, OwnTracks' JSON array (of messages back to the phone —
+  // none here); Colota takes any 2xx.
+  const single = tracking.isSinglePointBody(req.body);
+  const result = single ? tracking.ingestSingle(device, req.body) : tracking.ingestOverland(device, req.body);
   tracking.logIngest(device.id, 200, result, client);
   if (result.stored > 0 || result.statuses > 0) {
     // The owner's open map follows the phone without polling.
     broadcastToUser(device.user_id, { type: 'tracking:update', device: tracking.getDevice(device.user_id, device.id) });
   }
+  if (single) return res.json([]);
   res.json({ result: 'ok', ...result });
 });
 

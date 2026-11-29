@@ -75,6 +75,8 @@ interface DeviceRow {
   battery_state: string | null;
   status: DeviceStatus | null;
   status_at: string | null;
+  status_zone: string | null;
+  status_event_at: string | null;
   retention_days: number | null;
   share_token: string | null;
   share_label: string | null;
@@ -123,6 +125,8 @@ function publicDevice(row: DeviceRow) {
     battery_state: row.battery_state,
     status: row.status,
     status_at: row.status_at,
+    /** The geofence the phone is in, when an event named it (5.9.1). Only the owner sees it. */
+    status_zone: row.status === 'quiet' ? row.status_zone : null,
     retention_days: row.retention_days,
     share: shareActive ? { token: row.share_token, label: row.share_label, started_at: row.share_started_at, expires_at: row.share_expires_at } : null,
   };
@@ -238,8 +242,10 @@ export interface IngestResult {
  * parts — Colota halves a refused batch, Overland sends 200 at most anyway.
  */
 export function batchTooBig(body: unknown): boolean {
-  const raw = body && typeof body === 'object' ? (body as { locations?: unknown }).locations : null;
-  return Array.isArray(raw) && raw.length > MAX_FEATURES_PER_BATCH;
+  if (Array.isArray(body)) return body.length > MAX_SINGLE_MESSAGES;
+  const b = body && typeof body === 'object' ? (body as { locations?: unknown; transitions?: unknown }) : null;
+  const n = (Array.isArray(b?.locations) ? b!.locations.length : 0) + (Array.isArray(b?.transitions) ? b!.transitions.length : 0);
+  return n > MAX_FEATURES_PER_BATCH;
 }
 
 /** How many uploads per device the log keeps. */
@@ -253,10 +259,10 @@ const INGEST_LOG_KEEP = 200;
  */
 export function logIngest(deviceId: number, httpStatus: number, result: Partial<IngestResult> | null, client: string | null): void {
   try {
-    db.prepare(`INSERT INTO tracking_ingests (device_id, at, http_status, received, stored, duplicates, invalid, oldest_ts, newest_ts, client)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    db.prepare(`INSERT INTO tracking_ingests (device_id, at, http_status, received, stored, duplicates, invalid, statuses, oldest_ts, newest_ts, client)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       deviceId, new Date().toISOString(), httpStatus, result?.received ?? 0, result?.stored ?? 0, result?.duplicates ?? 0,
-      result?.invalid ?? 0, result?.oldest ?? null, result?.newest ?? null, client ? client.slice(0, 120) : null,
+      result?.invalid ?? 0, result?.statuses ?? 0, result?.oldest ?? null, result?.newest ?? null, client ? client.slice(0, 120) : null,
     );
     db.prepare(`DELETE FROM tracking_ingests WHERE device_id = ? AND id <= (
                   SELECT id FROM tracking_ingests WHERE device_id = ? ORDER BY id DESC LIMIT 1 OFFSET ?)`).run(deviceId, deviceId, INGEST_LOG_KEEP);
@@ -264,31 +270,50 @@ export function logIngest(deviceId: number, httpStatus: number, result: Partial<
 }
 
 export interface IngestLogRow {
-  at: string; http_status: number; received: number; stored: number; duplicates: number; invalid: number;
+  at: string; http_status: number; received: number; stored: number; duplicates: number; invalid: number; statuses: number;
   oldest_ts: string | null; newest_ts: string | null; client: string | null;
 }
 
 /** A device's latest uploads, newest first. */
 export function listIngests(userId: number, deviceId: number, limit = 50): IngestLogRow[] | null {
   if (!deviceOf(userId, deviceId)) return null;
-  return db.prepare(`SELECT at, http_status, received, stored, duplicates, invalid, oldest_ts, newest_ts, client
+  return db.prepare(`SELECT at, http_status, received, stored, duplicates, invalid, statuses, oldest_ts, newest_ts, client
                        FROM tracking_ingests WHERE device_id = ? ORDER BY id DESC LIMIT ?`).all(deviceId, Math.min(200, Math.max(1, limit))) as IngestLogRow[];
 }
 
-/**
- * Store one Overland batch for a device. Malformed features are counted and
- * dropped; visits (Overland iOS `arrival_date` records) are not points and are
- * skipped; status records move the device's status when newer than the last.
- */
-export function ingestOverland(device: DeviceRow, body: unknown): IngestResult {
-  const now = Date.now();
-  const raw = (body && typeof body === 'object' ? (body as { locations?: unknown }).locations : null);
-  // The route refuses a bigger batch whole (batchTooBig) before it gets here.
-  const features = Array.isArray(raw) ? raw.slice(0, MAX_FEATURES_PER_BATCH) : [];
-  const result: IngestResult = { received: features.length, stored: 0, duplicates: 0, invalid: 0, statuses: 0 };
+type ParsedPoint = TrackPoint & { battery_state: string | null; overland_id: string | null };
+/** A status record (Overland) or a geofence event (Colota, OwnTracks), already mapped to a status. */
+interface StatusEvent { status: DeviceStatus; at: string; zone: string | null; leaving?: boolean }
+interface Parsed { points: ParsedPoint[]; events: StatusEvent[]; result: IngestResult }
 
-  const points: (TrackPoint & { battery_state: string | null; overland_id: string | null })[] = [];
-  let newestStatus: { status: DeviceStatus; at: string } | null = null;
+const str = (v: unknown, max: number): string | null => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+/** A number, or a numeric string (Colota sends its custom fields as strings). */
+const numish = (v: unknown): number | null => (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : num(v));
+const validLatLng = (lat: number | null, lng: number | null): boolean => lat != null && lng != null && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+
+/** A geofence event — `enter`/`leave` — as a status: inside a zone is "quiet", out of it is tracking. */
+function zoneEvent(event: unknown, at: string | null, zone: string | null): StatusEvent | null {
+  if (!at || (event !== 'enter' && event !== 'leave')) return null;
+  return event === 'enter' ? { status: 'quiet', at, zone } : { status: 'tracking', at, zone, leaving: true };
+}
+
+/**
+ * An Overland batch. Malformed features are counted and dropped; visits
+ * (Overland iOS `arrival_date` records) are not points and are skipped.
+ * Status records (`properties.action`) and Colota's geofence events (a
+ * `transitions` array beside `locations`, often with `locations` empty) are
+ * status events. A `device_id` on the envelope (Colota) names the phone when
+ * the points do not.
+ */
+function parseOverland(body: unknown, now: number): Parsed {
+  const b = (body && typeof body === 'object' ? body : {}) as { locations?: unknown; transitions?: unknown; device_id?: unknown };
+  // The route refuses a bigger batch whole (batchTooBig) before it gets here.
+  const features = Array.isArray(b.locations) ? b.locations.slice(0, MAX_FEATURES_PER_BATCH) : [];
+  const transitions = Array.isArray(b.transitions) ? b.transitions.slice(0, MAX_FEATURES_PER_BATCH) : [];
+  const envelopeId = str(b.device_id, 80);
+  const result: IngestResult = { received: features.length + transitions.length, stored: 0, duplicates: 0, invalid: 0, statuses: 0 };
+  const points: ParsedPoint[] = [];
+  const events: StatusEvent[] = [];
 
   for (const f of features) {
     const props = (f && typeof f === 'object' ? (f as { properties?: Record<string, unknown> }).properties : null) ?? null;
@@ -297,10 +322,7 @@ export function ingestOverland(device: DeviceRow, body: unknown): IngestResult {
     if (typeof props.action === 'string') {
       const status = ACTION_STATUS[props.action];
       const at = isoTimestamp(props.timestamp, now);
-      if (status && at) {
-        result.statuses++;
-        if (!newestStatus || at > newestStatus.at) newestStatus = { status, at };
-      } else result.invalid++;
+      if (status && at) { result.statuses++; events.push({ status, at, zone: null }); } else result.invalid++;
       continue;
     }
     // A visit (Overland iOS) is a summary of a stay, not a fix.
@@ -311,24 +333,109 @@ export function ingestOverland(device: DeviceRow, body: unknown): IngestResult {
     const lng = num(coords?.[0]);
     const lat = num(coords?.[1]);
     const ts = isoTimestamp(props.timestamp, now);
-    if (lat == null || lng == null || lat < -90 || lat > 90 || lng < -180 || lng > 180 || !ts) { result.invalid++; continue; }
+    if (!validLatLng(lat, lng) || !ts) { result.invalid++; continue; }
 
     const motion = Array.isArray(props.motion)
       ? props.motion.filter((m): m is string => typeof m === 'string' && /^[a-z_]{1,20}$/.test(m)).slice(0, 4).join(',') || null
       : null;
     const battery = num(props.battery_level);
     points.push({
-      ts, lat, lng,
+      ts, lat: lat!, lng: lng!,
       altitude: num(props.altitude),
       speed: known(props.speed),
       accuracy: known(props.horizontal_accuracy),
       motion,
       battery_level: battery != null && battery >= 0 && battery <= 1 ? battery : null,
       battery_state: typeof props.battery_state === 'string' ? props.battery_state.slice(0, 20) : null,
-      overland_id: typeof props.device_id === 'string' ? props.device_id.slice(0, 80) : null,
+      overland_id: str(props.device_id, 80) ?? envelopeId,
     });
   }
 
+  for (const t of transitions) {
+    const props = (t && typeof t === 'object' ? (t as { properties?: Record<string, unknown> }).properties : null) ?? null;
+    const ev = props ? zoneEvent(props.event, isoTimestamp(props.timestamp, now), str(props.geofence, 80)) : null;
+    if (ev) { result.statuses++; events.push(ev); } else result.invalid++;
+  }
+  return { points, events, result };
+}
+
+/** OwnTracks' `bs`: 0 unknown, 1 unplugged, 2 charging, 3 full — Colota uses the same codes. */
+const OWNTRACKS_BATTERY: Record<number, string> = { 0: 'unknown', 1: 'unplugged', 2: 'charging', 3: 'full' };
+
+/** How many messages one single-point upload may carry (OwnTracks and Colota send one). */
+const MAX_SINGLE_MESSAGES = 100;
+
+/**
+ * Single points (5.9.1): one JSON message per request, as OwnTracks sends in
+ * HTTP mode and Colota in instant sync — `{"_type":"location","lat":…,"lon":…,"tst":…}`
+ * with `acc`, `alt`, `vel`, `batt` (0–100) and `bs`; or a geofence event,
+ * `{"_type":"transition","event":"enter","desc":"Casa","tst":…}`. Any other
+ * OwnTracks message (waypoints, cards, lwt…) is not a fix and is skipped. An
+ * array of messages is taken too.
+ *
+ * Speed: OwnTracks sends km/h; Colota sends m/s under the same key. Trek's
+ * Colota setup link adds `speed_unit: "m/s"` to say which.
+ */
+function parseSingle(body: unknown, now: number): Parsed {
+  const messages = (Array.isArray(body) ? body : [body]).slice(0, MAX_SINGLE_MESSAGES);
+  const result: IngestResult = { received: 0, stored: 0, duplicates: 0, invalid: 0, statuses: 0 };
+  const points: ParsedPoint[] = [];
+  const events: StatusEvent[] = [];
+
+  for (const m of messages) {
+    if (!m || typeof m !== 'object') { result.received++; result.invalid++; continue; }
+    const o = m as Record<string, unknown>;
+    const type = typeof o._type === 'string' ? o._type : null;
+    const at = isoTimestamp(o.tst ?? o.timestamp, now);
+
+    if (type === 'transition') {
+      result.received++;
+      const ev = zoneEvent(o.event, at, str(o.desc, 80));
+      if (ev) { result.statuses++; events.push(ev); } else result.invalid++;
+      continue;
+    }
+    if (type && type !== 'location') continue;
+
+    result.received++;
+    const lat = numish(o.lat);
+    const lng = numish(o.lon ?? o.lng);
+    if (!validLatLng(lat, lng) || !at) { result.invalid++; continue; }
+    const vel = known(numish(o.vel));
+    const mps = o.speed_unit === 'm/s' || o.speed_unit === 'mps';
+    const batt = numish(o.batt);
+    const bs = numish(o.bs);
+    points.push({
+      ts: at, lat: lat!, lng: lng!,
+      altitude: numish(o.alt),
+      speed: vel == null ? null : Math.round((mps ? vel : vel / 3.6) * 100) / 100,
+      accuracy: known(numish(o.acc)),
+      motion: null,
+      battery_level: batt != null && batt >= 0 && batt <= 100 ? batt / 100 : null,
+      battery_state: bs != null ? OWNTRACKS_BATTERY[bs] ?? null : null,
+      overland_id: str(o.device_id, 80) ?? str(o.tid, 80),
+    });
+  }
+  return { points, events, result };
+}
+
+/** Whether a body is in the single-point format rather than an Overland batch. */
+export function isSinglePointBody(body: unknown): boolean {
+  if (Array.isArray(body)) return body.length > 0 && body.every(m => !!m && typeof m === 'object' && !('locations' in m));
+  if (!body || typeof body !== 'object') return false;
+  const o = body as Record<string, unknown>;
+  if (Array.isArray(o.locations) || Array.isArray(o.transitions)) return false;
+  return typeof o._type === 'string' || ('lat' in o && ('lon' in o || 'lng' in o));
+}
+
+/**
+ * Store what one upload carried. Status events move the device's status when
+ * newer than the last event; a point newer than a "stopped" or "asleep" says
+ * the phone is tracking again. A point inside a quiet zone does not end it —
+ * the zone's own "left" record or "leave" event does — and a "leave" from a
+ * zone other than the one the phone is in changes nothing.
+ */
+function commit(device: DeviceRow, parsed: Parsed): IngestResult {
+  const { points, events, result } = parsed;
   const insert = db.prepare(`
     INSERT OR IGNORE INTO tracking_points (device_id, ts, lat, lng, altitude, speed, accuracy, motion, battery_level)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -340,7 +447,7 @@ export function ingestOverland(device: DeviceRow, body: unknown): IngestResult {
       if (r.changes > 0) result.stored++; else result.duplicates++;
     }
 
-    const newest = points.reduce<(typeof points)[number] | null>((best, p) => (!best || p.ts > best.ts ? p : best), null);
+    const newest = points.reduce<ParsedPoint | null>((best, p) => (!best || p.ts > best.ts ? p : best), null);
     const updates: string[] = ['last_seen_at = ?'];
     const args: unknown[] = [sqlNow()];
     if (newest && (!device.last_point_at || newest.ts >= device.last_point_at)) {
@@ -348,18 +455,27 @@ export function ingestOverland(device: DeviceRow, body: unknown): IngestResult {
       args.push(newest.lat, newest.lng, newest.accuracy, newest.speed, newest.altitude, newest.motion, newest.ts);
       if (newest.battery_level != null) { updates.push('battery_level = ?'); args.push(newest.battery_level); }
       if (newest.battery_state) { updates.push('battery_state = ?'); args.push(newest.battery_state); }
-      if (newest.overland_id) { updates.push('overland_device_id = ?'); args.push(newest.overland_id); }
     }
-    // A status record moves the status when it is the latest thing known; a
-    // point newer than a "stopped" or "asleep" says the phone is tracking again.
-    // (A point inside a quiet zone is a trip leaving it; the zone's own
-    // "left" record is what ends the quiet status.)
+    const newestId = [...points].sort((a, b) => (a.ts < b.ts ? 1 : -1)).find(p => p.overland_id)?.overland_id;
+    if (newestId && newestId !== device.overland_device_id) { updates.push('overland_device_id = ?'); args.push(newestId); }
+
     let status = device.status;
     let statusAt = device.status_at ?? '';
-    if (newestStatus && newestStatus.at >= statusAt) { status = newestStatus.status; statusAt = newestStatus.at; }
-    if (newest && newest.ts > statusAt && status !== 'quiet') { status = 'tracking'; statusAt = newest.ts; }
-    if (status !== device.status || statusAt !== (device.status_at ?? '')) {
-      updates.push('status = ?', 'status_at = ?'); args.push(status, statusAt);
+    let eventAt = device.status_event_at ?? '';
+    let zone = device.status_zone;
+    for (const ev of [...events].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))) {
+      if (ev.at < eventAt) continue;
+      eventAt = ev.at;
+      if (ev.leaving && status === 'quiet' && zone && ev.zone && ev.zone !== zone) continue;
+      status = ev.status;
+      statusAt = ev.at;
+      zone = ev.status === 'quiet' ? ev.zone : null;
+    }
+    const latestPoint = [device.last_point_at ?? '', newest?.ts ?? ''].reduce((a, b) => (b > a ? b : a), '');
+    if (latestPoint && latestPoint > statusAt && status !== 'quiet') { status = 'tracking'; statusAt = latestPoint; zone = null; }
+    if (status !== device.status || statusAt !== (device.status_at ?? '') || zone !== device.status_zone || eventAt !== (device.status_event_at ?? '')) {
+      updates.push('status = ?', 'status_at = ?', 'status_zone = ?', 'status_event_at = ?');
+      args.push(status, statusAt || null, zone, eventAt || null);
     }
     args.push(device.id);
     db.prepare(`UPDATE tracking_devices SET ${updates.join(', ')} WHERE id = ?`).run(...args);
@@ -371,6 +487,16 @@ export function ingestOverland(device: DeviceRow, body: unknown): IngestResult {
     if (!result.newest || p.ts > result.newest) result.newest = p.ts;
   }
   return result;
+}
+
+/** Store one Overland batch for a device. */
+export function ingestOverland(device: DeviceRow, body: unknown): IngestResult {
+  return commit(device, parseOverland(body, Date.now()));
+}
+
+/** Store one single-point upload (OwnTracks, Colota instant sync) for a device. */
+export function ingestSingle(device: DeviceRow, body: unknown): IngestResult {
+  return commit(device, parseSingle(body, Date.now()));
 }
 
 // ── Reading the track ──────────────────────────────────────────────────────

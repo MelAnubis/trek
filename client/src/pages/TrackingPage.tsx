@@ -535,6 +535,8 @@ function SaveRoutePanel({ device, day, range, maxAccuracy, line, onClose, onSave
 /** How the drawing along the ways is going: matching, done, partly, or not at all (straight lines shown). */
 interface IngestRow {
   at: string; http_status: number; received: number; stored: number; duplicates: number; invalid: number
+  /** Status records and zone events in the upload (5.9.1); counted in `received`. */
+  statuses?: number
   oldest_ts: string | null; newest_ts: string | null; client: string | null
 }
 
@@ -577,7 +579,10 @@ function UploadLog({ deviceId, refreshKey }: { deviceId: number; refreshKey: num
                     <span className="![color:var(--text-muted)]">{dm(r.at)}</span>{' · '}
                     {r.http_status !== 200
                       ? t(`tracking.uploads.status${r.http_status === 429 ? '429' : r.http_status === 413 ? '413' : 'Other'}`, { code: r.http_status })
-                      : t('tracking.uploads.row', { received: r.received, stored: r.stored, duplicates: r.duplicates, invalid: r.invalid, from: hm(r.oldest_ts), to: hm(r.newest_ts) })}
+                      : r.statuses && !r.oldest_ts
+                        ? t('tracking.uploads.eventsOnly', { n: r.statuses })
+                        : t('tracking.uploads.row', { received: r.received - (r.statuses ?? 0), stored: r.stored, duplicates: r.duplicates, invalid: r.invalid, from: hm(r.oldest_ts), to: hm(r.newest_ts) })
+                          + (r.statuses ? ` · ${t('tracking.uploads.events', { n: r.statuses })}` : '')}
                     {r.client && <span className="![color:var(--text-faint)]"> · {r.client.split(' ')[0]}</span>}
                   </li>
                 )

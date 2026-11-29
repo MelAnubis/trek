@@ -16,11 +16,11 @@ export function useAgo() {
 }
 
 /**
- * What the phone is doing, from Overland's status records and the age of
+ * What the phone is doing, from its status records and zone events and the age of
  * its last fix: moving (and how), parked, in a quiet zone, asleep, stopped,
  * or silent for longer than it should be.
  */
-export function DeviceStatusChip({ device }: { device: Pick<TrackingDevice, 'status' | 'last_position' | 'last_seen_at'> }) {
+export function DeviceStatusChip({ device }: { device: Pick<TrackingDevice, 'status' | 'last_position' | 'last_seen_at'> & { status_zone?: string | null } }) {
   const { t } = useTranslation()
   const fresh = isFresh(device)
   const motion = mainMotion(device.last_position?.motion)
@@ -28,7 +28,7 @@ export function DeviceStatusChip({ device }: { device: Pick<TrackingDevice, 'sta
   let color = 'var(--text-muted)'
   let Icon = Navigation
   if (device.status === 'stopped') { label = t('tracking.status.stopped'); Icon = PauseCircle; color = '#dc2626' }
-  else if (device.status === 'quiet') { label = t('tracking.status.quiet'); Icon = Home }
+  else if (device.status === 'quiet') { label = device.status_zone ? t('tracking.status.quietIn', { zone: device.status_zone }) : t('tracking.status.quiet'); Icon = Home }
   else if (device.status === 'sleeping') { label = t('tracking.status.sleeping'); Icon = Moon }
   else if (!device.last_position) { label = t('tracking.status.waiting'); Icon = WifiOff }
   else if (!fresh) { label = t('tracking.status.silent'); Icon = WifiOff; color = '#b45309' }

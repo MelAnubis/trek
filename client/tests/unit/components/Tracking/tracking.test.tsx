@@ -37,11 +37,21 @@ describe('trackingModel', () => {
     expect(/^[A-Za-z0-9+/=]+$/.test(param)).toBe(true)
     expect(JSON.parse(atob(param.replace(/ /g, '+')))).toEqual({
       endpoint: 'https://trek.example/api/tracking/overland', apiTemplate: 'overland', httpMethod: 'POST',
-      interval: 15, syncInterval: 60, overlandBatchSize: 100,
+      interval: 15, syncInterval: 60, overlandBatchSize: 100, sendTransitions: true,
       auth: { type: 'bearer', bearerToken: 'trk_abc' },
       customFields: [{ key: 'device_id', value: 'Móvil de José' }],
     })
     expect(JSON.parse(atob(colotaSetupLink('https://x', 't').split('=').slice(1).join('=')))).not.toHaveProperty('customFields')
+  })
+
+  it('a live Colota link sends each fix at once, OwnTracks-style, saying its speed is in m/s', () => {
+    const link = colotaSetupLink('https://trek.example/api/tracking/overland', 'trk_abc', 'Pixel', 'live')
+    expect(JSON.parse(atob(link.slice('colota://setup?config='.length)))).toEqual({
+      endpoint: 'https://trek.example/api/tracking/overland', apiTemplate: 'owntracks', httpMethod: 'POST',
+      interval: 5, distance: 0, syncInterval: 0, sendTransitions: true,
+      auth: { type: 'bearer', bearerToken: 'trk_abc' },
+      customFields: [{ key: 'device_id', value: 'Pixel' }, { key: 'speed_unit', value: 'm/s' }],
+    })
   })
 
   it('main motion skips "stationary" when something else is there', () => {
@@ -104,6 +114,16 @@ describe('Settings → Tracking en vivo', () => {
       colotaSetupLink(`${window.location.origin}/api/tracking/overland`, 'trk_secretTokenwXyZ', 'Pixel de Juanma'))
     expect(screen.getByText('Open in Colota').closest('a')?.getAttribute('href')).toMatch(/^colota:\/\/setup\?config=/)
     await waitFor(() => expect(screen.getByTestId('colota-qr').querySelector('svg')).not.toBeNull())
+    fireEvent.click(screen.getByTestId('colota-mode-live'))
+    expect((screen.getByTestId('colota-link') as HTMLInputElement).value).toBe(
+      colotaSetupLink(`${window.location.origin}/api/tracking/overland`, 'trk_secretTokenwXyZ', 'Pixel de Juanma', 'live'))
+    expect(screen.getByTestId('colota-mode-live').getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('a phone in a named zone says which', async () => {
+    server.use(http.get('/api/tracking/devices', () => HttpResponse.json({ devices: [device({ status: 'quiet', status_zone: 'Casa' })] })))
+    render(<TrackingTab />)
+    await waitFor(() => expect(screen.getByTestId('device-status')).toHaveTextContent('In zone: Casa'))
   })
 })
 
