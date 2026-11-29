@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from 'vitest';
 import request from 'supertest';
+import { meanSeaLevel } from 'egm96-universal';
 import type { Application } from 'express';
 
 const { testDb, dbMock } = vi.hoisted(() => {
@@ -566,7 +567,9 @@ describe('Colota and OwnTracks (5.9.1)', () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual([]);
     let d = await deviceOfUser(user.id);
-    expect(d.last_position).toMatchObject({ lat: 43.36, lng: -5.84, speed: 5, accuracy: 6, altitude: 30 });
+    expect(d.last_position).toMatchObject({ lat: 43.36, lng: -5.84, speed: 5, accuracy: 6 });
+    // Sent from Android (Dalvik): the ellipsoid height is brought to sea level.
+    expect(d.last_position.altitude).toBeCloseTo(30 - meanSeaLevel(43.36, -5.84), 1);
     expect(d).toMatchObject({ battery_level: 0.64, battery_state: 'charging', overland_device_id: 'Pixel', status: 'tracking' });
 
     // OwnTracks: token as the Basic password, speed in km/h; a waypoint message is not a fix.
@@ -585,5 +588,33 @@ describe('Colota and OwnTracks (5.9.1)', () => {
 
     // Over the cap for one single-point upload: refused whole, so the phone keeps it.
     expect((await post(bearer(token), Array.from({ length: 101 }, () => ({ _type: 'location', lat: 1, lon: 1, tst })))).status).toBe(413);
+  });
+
+  it('TRACKING-031 — altitudes from Android are corrected to sea level, from iOS kept; the owner can say which', async () => {
+    const { user } = createUser(testDb);
+    const { device, token } = await newDevice(user.id);
+    const N = meanSeaLevel(40.72, -3.918);
+    expect(N).toBeGreaterThan(50);
+    expect(N).toBeLessThan(56);
+    const fix = (min: number, ele: number) => ({ ...point(-3.918, 40.72, iso(min)), properties: { ...point(-3.918, 40.72, iso(min)).properties, altitude: ele } });
+    const alt = () => (testDb.prepare('SELECT altitude FROM tracking_points ORDER BY ts DESC LIMIT 1').get() as { altitude: number }).altitude;
+
+    await post(bearer(token), { locations: [fix(10, 1057)] }, 'Dalvik/2.1.0 (Linux; U; Android 14; Pixel 8)');
+    expect(alt()).toBeCloseTo(1057 - N, 1);
+    await post(bearer(token), { locations: [fix(9, 1004)] }, 'Overland/2.4 CFNetwork/1494 Darwin/23.4.0');
+    expect(alt()).toBe(1004);
+    await post(bearer(token), { locations: [fix(8, 1004)] }, 'okhttp/4.12.0');
+    expect(alt()).toBeCloseTo(1004 - N, 1);
+
+    // The owner's setting wins over the guess, and only known values pass.
+    const set = (v: unknown) => request(app).patch(`/api/tracking/devices/${device.id}`).set('Cookie', authCookie(user.id)).send({ altitude_ref: v });
+    expect((await set('feet')).status).toBe(400);
+    expect((await set('msl')).body.device.altitude_ref).toBe('msl');
+    await post(bearer(token), { locations: [fix(7, 1004)] }, 'Dalvik/2.1.0 (Linux; U; Android 14)');
+    expect(alt()).toBe(1004);
+    await set('ellipsoid');
+    await post(bearer(token), { locations: [fix(6, 1004)] }, 'Overland/2.4 CFNetwork Darwin');
+    expect(alt()).toBeCloseTo(1004 - N, 1);
+    expect((await set(null)).body.device.altitude_ref).toBeNull();
   });
 });

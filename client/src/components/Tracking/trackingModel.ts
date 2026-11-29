@@ -30,6 +30,8 @@ export interface TrackingDevice {
   status_at: string | null
   /** The geofence the phone is in, when an enter event named it (5.9.1); owner only. */
   status_zone?: string | null
+  /** What the phone's altitudes are measured from (5.9.2): null works it out from the app sending. */
+  altitude_ref?: 'ellipsoid' | 'msl' | null
   retention_days: number | null
   share: { token: string; label: string | null; started_at: string | null; expires_at: string | null } | null
 }

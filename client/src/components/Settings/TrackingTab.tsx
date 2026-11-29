@@ -67,6 +67,11 @@ export default function TrackingTab(): React.ReactElement {
     await load()
   }
 
+  const setAltitudeRef = async (d: TrackingDevice, v: string) => {
+    await trackingApi.updateDevice(d.id, { altitude_ref: v === 'ellipsoid' || v === 'msl' ? v : null })
+    await load()
+  }
+
   const setRetention = async (d: TrackingDevice, v: string) => {
     const days = v === '' ? null : Number(v)
     if (days != null && !window.confirm(t('tracking.retentionConfirm', { days }))) return
@@ -143,6 +148,15 @@ export default function TrackingTab(): React.ReactElement {
                 <select value={d.retention_days ?? ''} onChange={e => void setRetention(d, e.target.value)}
                   className="px-2 py-1 rounded-lg text-xs ![background:var(--bg-card)] ![border:1px_solid_var(--border-primary)] ![color:var(--text-primary)]">
                   {RETENTION.map(r => <option key={String(r)} value={r ?? ''}>{r == null ? t('tracking.keepForever') : t('tracking.keepDays', { n: r })}</option>)}
+                </select>
+              </label>
+              <label className="flex items-center gap-1.5 text-xs ![color:var(--text-secondary)]" title={t('tracking.altitude.hint')}>
+                {t('tracking.altitude')}
+                <select value={d.altitude_ref ?? ''} onChange={e => void setAltitudeRef(d, e.target.value)} data-testid="altitude-ref"
+                  className="px-2 py-1 rounded-lg text-xs ![background:var(--bg-card)] ![border:1px_solid_var(--border-primary)] ![color:var(--text-primary)]">
+                  <option value="">{t('tracking.altitude.auto')}</option>
+                  <option value="ellipsoid">{t('tracking.altitude.ellipsoid')}</option>
+                  <option value="msl">{t('tracking.altitude.msl')}</option>
                 </select>
               </label>
               <button type="button" onClick={() => void remove(d)} aria-label={t('tracking.deleteDevice')} title={t('tracking.deleteDevice')}

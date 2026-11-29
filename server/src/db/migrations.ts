@@ -2946,6 +2946,13 @@ function runMigrations(db: Database.Database): void {
       const hasStatuses = !!db.prepare("SELECT 1 FROM pragma_table_info('tracking_ingests') WHERE name = 'statuses'").get();
       if (!hasStatuses) db.exec('ALTER TABLE tracking_ingests ADD COLUMN statuses INTEGER NOT NULL DEFAULT 0');
     },
+    // 5.9.2 — Tracking en vivo: what a phone's altitudes are measured from.
+    // Android reports height above the WGS84 ellipsoid (~50 m over sea level
+    // in Spain), iOS above sea level. NULL: work it out from the app sending.
+    () => {
+      const has = !!db.prepare("SELECT 1 FROM pragma_table_info('tracking_devices') WHERE name = 'altitude_ref'").get();
+      if (!has) db.exec('ALTER TABLE tracking_devices ADD COLUMN altitude_ref TEXT');
+    },
   ];
 
   if (currentVersion < migrations.length) {

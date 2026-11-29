@@ -134,6 +134,19 @@ describe('Settings → Tracking en vivo', () => {
     expect(screen.getByText('Detailed')).toBeInTheDocument()
   })
 
+  it('the altitude reference of a phone can be set, or left automatic', async () => {
+    let sent: unknown = null
+    server.use(
+      http.get('/api/tracking/devices', () => HttpResponse.json({ devices: [device({ altitude_ref: null })] })),
+      http.patch('/api/tracking/devices/1', async ({ request }) => { sent = await request.json(); return HttpResponse.json({ device: device({ altitude_ref: 'msl' }) }) }),
+    )
+    render(<TrackingTab />)
+    const select = await screen.findByTestId('altitude-ref') as HTMLSelectElement
+    expect(select.value).toBe('')
+    fireEvent.change(select, { target: { value: 'msl' } })
+    await waitFor(() => expect(sent).toEqual({ altitude_ref: 'msl' }))
+  })
+
   it('a phone in a named zone says which', async () => {
     server.use(http.get('/api/tracking/devices', () => HttpResponse.json({ devices: [device({ status: 'quiet', status_zone: 'Casa' })] })))
     render(<TrackingTab />)
