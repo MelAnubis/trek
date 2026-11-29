@@ -55,6 +55,33 @@ export function overlandEndpoint(origin: string): string {
   return `${origin.replace(/\/+$/, '')}/api/tracking/overland`
 }
 
+/**
+ * A `colota://setup` link (5.9.1) that sets up Colota (Android) for one
+ * device in a tap or a scan: Trek's Overland endpoint, the device's Bearer
+ * token, the Overland template and a sync interval. The interval matters:
+ * Colota's default is instant sync, which sends single points, not the
+ * Overland batches this endpoint takes. One minute, as Trek expects.
+ *
+ * The format is Colota's own (`buildSetupLinkFromConfig`): btoa of the JSON,
+ * not URL-encoded. btoa only takes Latin-1, so anything beyond ASCII (a phone
+ * named «Móvil de José») is written as a JSON \u escape — still the same JSON.
+ */
+export function colotaSetupLink(endpoint: string, token: string, deviceName?: string): string {
+  const config: Record<string, unknown> = {
+    endpoint,
+    apiTemplate: 'overland',
+    httpMethod: 'POST',
+    interval: 15,
+    syncInterval: 60,
+    overlandBatchSize: 100,
+    auth: { type: 'bearer', bearerToken: token },
+  }
+  const name = deviceName?.trim()
+  if (name) config.customFields = [{ key: 'device_id', value: name.slice(0, 80) }]
+  const json = JSON.stringify(config).replace(/[\u0080-￿]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+  return `colota://setup?config=${btoa(json)}`
+}
+
 /** The public viewer for a share token. */
 export function shareUrl(origin: string, token: string): string {
   return `${origin.replace(/\/+$/, '')}/live/${token}`
