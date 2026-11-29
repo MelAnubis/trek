@@ -73,7 +73,7 @@ router.post('/tracking/overland', (req: Request, res: Response) => {
   // {"result":"ok"}, OwnTracks' JSON array (of messages back to the phone —
   // none here); Colota takes any 2xx.
   const single = tracking.isSinglePointBody(req.body);
-  const result = single ? tracking.ingestSingle(device, req.body) : tracking.ingestOverland(device, req.body);
+  const result = single ? tracking.ingestSingle(device, req.body, client) : tracking.ingestOverland(device, req.body, client);
   tracking.logIngest(device.id, 200, result, client);
   if (result.stored > 0 || result.statuses > 0) {
     // The owner's open map follows the phone without polling.
@@ -128,7 +128,7 @@ router.post('/tracking/devices', authenticate, (req: Request, res: Response) => 
 router.patch('/tracking/devices/:id', authenticate, (req: Request, res: Response) => {
   const id = deviceId(req);
   if (!id) return res.status(400).json({ error: 'Invalid id' });
-  const patch: { name?: string; retention_days?: number | null } = {};
+  const patch: { name?: string; retention_days?: number | null; altitude_ref?: tracking.AltitudeRef | null } = {};
   if (req.body?.name !== undefined) {
     const name = cleanName(req.body.name);
     if (!name) return res.status(400).json({ error: 'Invalid name' });
@@ -138,6 +138,11 @@ router.patch('/tracking/devices/:id', authenticate, (req: Request, res: Response
     const r = req.body.retention_days;
     if (r !== null && !(Number.isInteger(r) && r >= 1 && r <= 3650)) return res.status(400).json({ error: 'Invalid retention_days' });
     patch.retention_days = r;
+  }
+  if (req.body?.altitude_ref !== undefined) {
+    const a = req.body.altitude_ref;
+    if (a !== null && !tracking.ALTITUDE_REFS.includes(a)) return res.status(400).json({ error: 'Invalid altitude_ref' });
+    patch.altitude_ref = a;
   }
   const device = tracking.updateDevice((req as AuthRequest).user.id, id, patch);
   if (!device) return res.status(404).json({ error: 'Device not found' });

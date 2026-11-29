@@ -30,6 +30,8 @@ export interface TrackingDevice {
   status_at: string | null
   /** The geofence the phone is in, when an enter event named it (5.9.1); owner only. */
   status_zone?: string | null
+  /** What the phone's altitudes are measured from (5.9.2): null works it out from the app sending. */
+  altitude_ref?: 'ellipsoid' | 'msl' | null
   retention_days: number | null
   share: { token: string; label: string | null; started_at: string | null; expires_at: string | null } | null
 }
@@ -57,8 +59,12 @@ export function overlandEndpoint(origin: string): string {
   return `${origin.replace(/\/+$/, '')}/api/tracking/overland`
 }
 
-/** How Colota sends: batches every minute (light on the battery) or each fix at once. */
-export type ColotaMode = 'batch' | 'live'
+/**
+ * How Colota records and sends: a fix every 15 s in batches every minute
+ * (light on the battery), a fix every 3 s in batches every minute (detail in
+ * the curves, 5.9.2), or each fix sent at once (live).
+ */
+export type ColotaMode = 'batch' | 'detail' | 'live'
 
 /**
  * A `colota://setup` link (5.9.1) that sets up Colota (Android) for one
@@ -67,6 +73,8 @@ export type ColotaMode = 'batch' | 'live'
  * - `batch`: the Overland template, a batch every minute. The sync interval
  *   must be set: Colota's default is instant sync, which with the Overland
  *   template would send single points.
+ * - `detail`: the same, with a fix every 3 s and no distance filter: about
+ *   20 fixes a minute, still in one batch, so the radio wakes no more often.
  * - `live`: each fix sent as it comes (every 5 s), as single OwnTracks-style
  *   messages, which Trek takes on the same endpoint. `speed_unit` tells Trek
  *   the speed is in m/s (OwnTracks itself sends km/h).
@@ -78,7 +86,9 @@ export type ColotaMode = 'batch' | 'live'
 export function colotaSetupLink(endpoint: string, token: string, deviceName?: string, mode: ColotaMode = 'batch'): string {
   const config: Record<string, unknown> = mode === 'live'
     ? { endpoint, apiTemplate: 'owntracks', httpMethod: 'POST', interval: 5, distance: 0, syncInterval: 0 }
-    : { endpoint, apiTemplate: 'overland', httpMethod: 'POST', interval: 15, syncInterval: 60, overlandBatchSize: 100 }
+    : mode === 'detail'
+      ? { endpoint, apiTemplate: 'overland', httpMethod: 'POST', interval: 3, distance: 0, syncInterval: 60, overlandBatchSize: 100 }
+      : { endpoint, apiTemplate: 'overland', httpMethod: 'POST', interval: 15, syncInterval: 60, overlandBatchSize: 100 }
   config.sendTransitions = true
   config.auth = { type: 'bearer', bearerToken: token }
   const name = deviceName?.trim()

@@ -1,6 +1,6 @@
 {
   "name": "trek-server",
-  "version": "5.9.1",
+  "version": "5.9.2",
   "main": "src/index.ts",
   "scripts": {
     "start": "node --import tsx src/index.ts",
@@ -21,6 +21,7 @@
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.1",
+    "egm96-universal": "^1.1.1",
     "exifr": "^7.1.3",
     "express": "^4.18.3",
     "fast-xml-parser": "^5.5.10",

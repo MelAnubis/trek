@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { meanSeaLevel } from 'egm96-universal';
 import { makePreview } from './plannerPreview';
 import { db, canAccessTrip } from '../db/database';
 import { escapeXml } from './tripGpxExport';
@@ -46,6 +47,32 @@ const rateHits = new Map<string, { windowStart: number; count: number }>();
 
 export type DeviceStatus = 'tracking' | 'stopped' | 'quiet' | 'sleeping';
 
+/**
+ * What a phone's altitudes are measured from (5.9.2). Android's GPS altitude
+ * is height above the WGS84 ellipsoid, which in Spain sits ~50 m below sea
+ * level, so an Android track reads ~50 m high; iOS reports height above sea
+ * level already. `ellipsoid` altitudes are corrected to sea level with the
+ * EGM96 geoid on the way in; `msl` ones are kept as sent.
+ */
+export type AltitudeRef = 'ellipsoid' | 'msl';
+export const ALTITUDE_REFS: readonly AltitudeRef[] = ['ellipsoid', 'msl'];
+
+/**
+ * The reference a device's altitudes come in: the owner's choice, or else
+ * worked out from the app sending. Android apps — Colota (Dalvik), OwnTracks
+ * and Overland for Android (okhttp) — send ellipsoid heights; anything else
+ * (Overland and OwnTracks for iOS: CFNetwork/Darwin) is taken as sea level.
+ */
+export function altitudeRefFor(pref: AltitudeRef | null | undefined, client: string | null | undefined): AltitudeRef {
+  if (pref === 'ellipsoid' || pref === 'msl') return pref;
+  return client && /android|dalvik|okhttp/i.test(client) ? 'ellipsoid' : 'msl';
+}
+
+/** A height above the WGS84 ellipsoid as a height above sea level (EGM96), to the decimetre. */
+export function toSeaLevel(lat: number, lng: number, altitude: number): number {
+  return Math.round((altitude - meanSeaLevel(lat, lng)) * 10) / 10;
+}
+
 const ACTION_STATUS: Record<string, DeviceStatus> = {
   tracking_started: 'tracking',
   tracking_stopped: 'stopped',
@@ -77,6 +104,7 @@ interface DeviceRow {
   status_at: string | null;
   status_zone: string | null;
   status_event_at: string | null;
+  altitude_ref: AltitudeRef | null;
   retention_days: number | null;
   share_token: string | null;
   share_label: string | null;
@@ -127,6 +155,8 @@ function publicDevice(row: DeviceRow) {
     status_at: row.status_at,
     /** The geofence the phone is in, when an event named it (5.9.1). Only the owner sees it. */
     status_zone: row.status === 'quiet' ? row.status_zone : null,
+    /** The owner's setting; null works it out from the app sending (5.9.2). */
+    altitude_ref: row.altitude_ref,
     retention_days: row.retention_days,
     share: shareActive ? { token: row.share_token, label: row.share_label, started_at: row.share_started_at, expires_at: row.share_expires_at } : null,
   };
@@ -158,12 +188,13 @@ export function createDevice(userId: number, name: string): { device: TrackingDe
   return { device: getDevice(userId, Number(result.lastInsertRowid))!, token };
 }
 
-export function updateDevice(userId: number, deviceId: number, patch: { name?: string; retention_days?: number | null }): TrackingDevice | null {
+export function updateDevice(userId: number, deviceId: number, patch: { name?: string; retention_days?: number | null; altitude_ref?: AltitudeRef | null }): TrackingDevice | null {
   const row = deviceOf(userId, deviceId);
   if (!row) return null;
   const name = patch.name !== undefined ? patch.name : row.name;
   const retention = patch.retention_days !== undefined ? patch.retention_days : row.retention_days;
-  db.prepare('UPDATE tracking_devices SET name = ?, retention_days = ? WHERE id = ?').run(name, retention, deviceId);
+  const altitudeRef = patch.altitude_ref !== undefined ? patch.altitude_ref : row.altitude_ref;
+  db.prepare('UPDATE tracking_devices SET name = ?, retention_days = ?, altitude_ref = ? WHERE id = ?').run(name, retention, altitudeRef, deviceId);
   if (patch.retention_days !== undefined) prune(deviceId, retention);
   return getDevice(userId, deviceId);
 }
@@ -434,8 +465,11 @@ export function isSinglePointBody(body: unknown): boolean {
  * the zone's own "left" record or "leave" event does — and a "leave" from a
  * zone other than the one the phone is in changes nothing.
  */
-function commit(device: DeviceRow, parsed: Parsed): IngestResult {
+function commit(device: DeviceRow, parsed: Parsed, client: string | null): IngestResult {
   const { points, events, result } = parsed;
+  if (altitudeRefFor(device.altitude_ref, client) === 'ellipsoid') {
+    for (const p of points) if (p.altitude != null) p.altitude = toSeaLevel(p.lat, p.lng, p.altitude);
+  }
   const insert = db.prepare(`
     INSERT OR IGNORE INTO tracking_points (device_id, ts, lat, lng, altitude, speed, accuracy, motion, battery_level)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -489,14 +523,14 @@ function commit(device: DeviceRow, parsed: Parsed): IngestResult {
   return result;
 }
 
-/** Store one Overland batch for a device. */
-export function ingestOverland(device: DeviceRow, body: unknown): IngestResult {
-  return commit(device, parseOverland(body, Date.now()));
+/** Store one Overland batch for a device. `client` is the sending app's User-Agent. */
+export function ingestOverland(device: DeviceRow, body: unknown, client: string | null = null): IngestResult {
+  return commit(device, parseOverland(body, Date.now()), client);
 }
 
 /** Store one single-point upload (OwnTracks, Colota instant sync) for a device. */
-export function ingestSingle(device: DeviceRow, body: unknown): IngestResult {
-  return commit(device, parseSingle(body, Date.now()));
+export function ingestSingle(device: DeviceRow, body: unknown, client: string | null = null): IngestResult {
+  return commit(device, parseSingle(body, Date.now()), client);
 }
 
 // ── Reading the track ──────────────────────────────────────────────────────

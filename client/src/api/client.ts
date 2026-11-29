@@ -816,7 +816,7 @@ export const shareApi = {
 export const trackingApi = {
   devices: () => apiClient.get('/tracking/devices').then(r => r.data),
   createDevice: (name: string) => apiClient.post('/tracking/devices', { name }).then(r => r.data),
-  updateDevice: (id: number, patch: { name?: string; retention_days?: number | null }) => apiClient.patch(`/tracking/devices/${id}`, patch).then(r => r.data),
+  updateDevice: (id: number, patch: { name?: string; retention_days?: number | null; altitude_ref?: 'ellipsoid' | 'msl' | null }) => apiClient.patch(`/tracking/devices/${id}`, patch).then(r => r.data),
   regenerateToken: (id: number) => apiClient.post(`/tracking/devices/${id}/token`).then(r => r.data),
   deleteDevice: (id: number) => apiClient.delete(`/tracking/devices/${id}`).then(r => r.data),
   track: (id: number, params: { from: string; to: string; max_accuracy?: number }) => apiClient.get(`/tracking/devices/${id}/track`, { params }).then(r => r.data),
