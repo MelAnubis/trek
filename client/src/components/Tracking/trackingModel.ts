@@ -28,6 +28,8 @@ export interface TrackingDevice {
   battery_state: string | null
   status: TrackingStatus
   status_at: string | null
+  /** The geofence the phone is in, when an enter event named it (5.9.1); owner only. */
+  status_zone?: string | null
   retention_days: number | null
   share: { token: string; label: string | null; started_at: string | null; expires_at: string | null } | null
 }
@@ -53,6 +55,40 @@ export interface TrackStats {
 /** The address to paste into Overland's "Receiver endpoint URL". */
 export function overlandEndpoint(origin: string): string {
   return `${origin.replace(/\/+$/, '')}/api/tracking/overland`
+}
+
+/** How Colota sends: batches every minute (light on the battery) or each fix at once. */
+export type ColotaMode = 'batch' | 'live'
+
+/**
+ * A `colota://setup` link (5.9.1) that sets up Colota (Android) for one
+ * device in a tap or a scan: Trek's endpoint, the device's Bearer token and
+ * geofence enter/leave events, in one of two ways:
+ * - `batch`: the Overland template, a batch every minute. The sync interval
+ *   must be set: Colota's default is instant sync, which with the Overland
+ *   template would send single points.
+ * - `live`: each fix sent as it comes (every 5 s), as single OwnTracks-style
+ *   messages, which Trek takes on the same endpoint. `speed_unit` tells Trek
+ *   the speed is in m/s (OwnTracks itself sends km/h).
+ *
+ * The format is Colota's own (`buildSetupLinkFromConfig`): btoa of the JSON,
+ * not URL-encoded. btoa only takes Latin-1, so anything beyond ASCII (a phone
+ * named «Móvil de José») is written as a JSON \u escape — still the same JSON.
+ */
+export function colotaSetupLink(endpoint: string, token: string, deviceName?: string, mode: ColotaMode = 'batch'): string {
+  const config: Record<string, unknown> = mode === 'live'
+    ? { endpoint, apiTemplate: 'owntracks', httpMethod: 'POST', interval: 5, distance: 0, syncInterval: 0 }
+    : { endpoint, apiTemplate: 'overland', httpMethod: 'POST', interval: 15, syncInterval: 60, overlandBatchSize: 100 }
+  config.sendTransitions = true
+  config.auth = { type: 'bearer', bearerToken: token }
+  const name = deviceName?.trim()
+  const fields = [
+    ...(name ? [{ key: 'device_id', value: name.slice(0, 80) }] : []),
+    ...(mode === 'live' ? [{ key: 'speed_unit', value: 'm/s' }] : []),
+  ]
+  if (fields.length) config.customFields = fields
+  const json = JSON.stringify(config).replace(/[\u0080-￿]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+  return `colota://setup?config=${btoa(json)}`
 }
 
 /** The public viewer for a share token. */

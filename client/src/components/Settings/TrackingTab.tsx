@@ -1,8 +1,9 @@
 /**
  * Ajustes → Tracking en vivo (5.7.1). Replaces the old "Ubicación en vivo"
- * tab: Trek no longer reads the GPS itself — a phone running Overland sends
- * its points here. This tab adds a phone, shows the endpoint and the token to
- * paste into Overland (the token only once, it is stored hashed), and lets
+ * tab: Trek no longer reads the GPS itself — a phone running Overland or
+ * Colota sends its points here. This tab adds a phone, shows the endpoint and
+ * the token to paste into the app (the token only once, it is stored hashed),
+ * with a Colota setup QR beside it (5.9.1), and lets
  * each phone be renamed, re-keyed, given a retention, or removed.
  */
 import React, { useEffect, useState } from 'react'
@@ -13,6 +14,7 @@ import { trackingApi } from '../../api/client'
 import { useTranslation } from '../../i18n'
 import { useToast } from '../shared/Toast'
 import { CopyField } from '../Tracking/CopyField'
+import { ColotaSetup } from '../Tracking/ColotaSetup'
 import { BatteryBadge, DeviceStatusChip, useAgo } from '../Tracking/DeviceStatus'
 import { overlandEndpoint, type TrackingDevice } from '../Tracking/trackingModel'
 
@@ -124,6 +126,7 @@ export default function TrackingTab(): React.ReactElement {
               <div className="space-y-1.5 rounded-lg p-2 ![background:rgba(245,158,11,0.10)] ![border:1px_solid_#f59e0b]">
                 <div className="text-xs font-semibold ![color:#b45309]">{t('tracking.tokenOnce')}</div>
                 <CopyField value={revealed.token} label={t('tracking.copyToken')} mono testId="device-token" />
+                <ColotaSetup endpoint={endpoint} token={revealed.token} deviceName={d.name} />
               </div>
             )}
 

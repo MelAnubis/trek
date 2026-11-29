@@ -517,3 +517,73 @@ describe('Own routing engine (5.7.29)', () => {
     expect((await request(app).post('/api/valhalla/route').set('Cookie', authCookie(user.id)).send({})).status).toBe(502);
   });
 });
+
+describe('Colota and OwnTracks (5.9.1)', () => {
+  const post = (auth: [string, string], body: unknown, ua = 'Dalvik/2.1.0') =>
+    request(app).post('/api/tracking/overland').set(auth[0], auth[1]).set('User-Agent', ua).send(body as object);
+  const bearer = (token: string): [string, string] => ['Authorization', `Bearer ${token}`];
+  const basic = (user: string, pass: string): [string, string] => ['Authorization', `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`];
+  const transition = (event: string, geofence: string, timestamp: string) =>
+    ({ type: 'Feature', geometry: { type: 'Point', coordinates: [-5.84, 43.36] }, properties: { event, geofence, timestamp, horizontal_accuracy: 8 } });
+  const deviceOfUser = async (userId: number) => (await request(app).get('/api/tracking/devices').set('Cookie', authCookie(userId))).body.devices[0];
+
+  it('TRACKING-029 — Colota geofence events in a batch put the phone in a named zone and take it out; the envelope names the phone', async () => {
+    const { user } = createUser(testDb);
+    const { device, token } = await newDevice(user.id);
+    const p = (min: number) => ({ ...point(-5.84, 43.36, iso(min)), properties: { ...point(-5.84, 43.36, iso(min)).properties, device_id: undefined } });
+
+    // Points first, then the "enter" in a request of its own, dated before the newest of those points.
+    await post(bearer(token), { locations: [p(6), p(4)], device_id: 'Pixel de Juanma' });
+    let res = await post(bearer(token), { locations: [], transitions: [transition('enter', 'Casa', iso(5))], device_id: 'Pixel de Juanma' });
+    expect(res.body).toMatchObject({ result: 'ok', received: 1, statuses: 1, invalid: 0 });
+    let d = await deviceOfUser(user.id);
+    expect(d).toMatchObject({ status: 'quiet', status_zone: 'Casa', overland_device_id: 'Pixel de Juanma' });
+
+    // Points inside the zone keep it; leaving another zone changes nothing.
+    await post(bearer(token), { locations: [p(3)] });
+    await post(bearer(token), { locations: [], transitions: [transition('leave', 'Trabajo', iso(2.5))] });
+    expect(await deviceOfUser(user.id)).toMatchObject({ status: 'quiet', status_zone: 'Casa' });
+
+    await post(bearer(token), { locations: [], transitions: [transition('leave', 'Casa', iso(2))] });
+    d = await deviceOfUser(user.id);
+    expect(d.status).toBe('tracking');
+    expect(d.status_zone).toBeNull();
+
+    // A malformed event is counted, not stored; the log counts events.
+    res = await post(bearer(token), { locations: [], transitions: [{ type: 'Feature', properties: { event: 'wander' } }] });
+    expect(res.body).toMatchObject({ result: 'ok', invalid: 1, statuses: 0 });
+    const log = await request(app).get(`/api/tracking/devices/${device.id}/ingests`).set('Cookie', authCookie(user.id));
+    expect(log.body.ingests.find((r: { statuses: number }) => r.statuses === 1)).toBeTruthy();
+  });
+
+  it('TRACKING-030 — single points: Colota instant sync (m/s, strings) and OwnTracks HTTP (km/h, Basic auth), answered with []', async () => {
+    const { user } = createUser(testDb);
+    const { token } = await newDevice(user.id);
+    const tst = Math.floor(Date.now() / 1000) - 120;
+
+    // Colota, as Trek's "live" setup link configures it.
+    let res = await post(bearer(token), { _type: 'location', tid: 'AA', device_id: 'Pixel', speed_unit: 'm/s', lat: 43.36, lon: -5.84, acc: 6, alt: 30, vel: 5, batt: 64, bs: 2, tst, bear: 90 });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([]);
+    let d = await deviceOfUser(user.id);
+    expect(d.last_position).toMatchObject({ lat: 43.36, lng: -5.84, speed: 5, accuracy: 6, altitude: 30 });
+    expect(d).toMatchObject({ battery_level: 0.64, battery_state: 'charging', overland_device_id: 'Pixel', status: 'tracking' });
+
+    // OwnTracks: token as the Basic password, speed in km/h; a waypoint message is not a fix.
+    res = await post(basic('juanma', token), { _type: 'location', tid: 'JM', lat: '43.37', lon: '-5.83', vel: 36, batt: 50, bs: 1, tst: tst + 60 }, 'OwnTracks/2.5');
+    expect(res.body).toEqual([]);
+    d = await deviceOfUser(user.id);
+    expect(d.last_position).toMatchObject({ lat: 43.37, lng: -5.83, speed: 10 });
+    expect(d).toMatchObject({ battery_state: 'unplugged', overland_device_id: 'JM' });
+    await post(basic('juanma', token), { _type: 'waypoint', desc: 'x', lat: 1, lon: 1, tst });
+    expect((testDb.prepare('SELECT COUNT(*) n FROM tracking_points').get() as { n: number }).n).toBe(2);
+
+    // A single geofence event; a wrong Basic password is refused.
+    await post(bearer(token), { _type: 'transition', event: 'enter', desc: 'Casa', lat: 43.37, lon: -5.83, tst: tst + 61, t: 'c', wtst: tst - 1000 });
+    expect(await deviceOfUser(user.id)).toMatchObject({ status: 'quiet', status_zone: 'Casa' });
+    expect((await post(basic('juanma', 'trk_nope'), { _type: 'location', lat: 1, lon: 1, tst })).status).toBe(401);
+
+    // Over the cap for one single-point upload: refused whole, so the phone keeps it.
+    expect((await post(bearer(token), Array.from({ length: 101 }, () => ({ _type: 'location', lat: 1, lon: 1, tst })))).status).toBe(413);
+  });
+});
