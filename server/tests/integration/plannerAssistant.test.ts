@@ -43,6 +43,7 @@ const askMock = vi.fn();
 const routeMock = vi.fn();
 const searchMock = vi.fn();
 const overpassMock = vi.fn();
+const nominatimMock = vi.fn();
 vi.mock('../../src/services/aiTextService', () => ({ askAIText: (...a: unknown[]) => askMock(...a) }));
 vi.mock('../../src/services/brouterService', async (orig) => ({
   ...(await orig<typeof import('../../src/services/brouterService')>()),
@@ -52,6 +53,8 @@ vi.mock('../../src/services/mapsService', async (orig) => ({
   ...(await orig<typeof import('../../src/services/mapsService')>()),
   searchPlaces: (...a: unknown[]) => searchMock(...a),
   overpassElements: (...a: unknown[]) => overpassMock(...a),
+  // The lodging fallback when Overpass is down: mocked too, so no test reaches the real Nominatim.
+  nominatimLodgingElements: (...a: unknown[]) => nominatimMock(...a),
 }));
 
 import { createApp } from '../../src/app';
@@ -70,6 +73,8 @@ beforeEach(() => {
   resetTestDb(testDb); loginAttempts.clear(); mfaAttempts.clear(); resetPlannerAiLimiter();
   askMock.mockReset(); routeMock.mockReset(); searchMock.mockReset(); overpassMock.mockReset();
   overpassMock.mockResolvedValue([]);
+  nominatimMock.mockReset();
+  nominatimMock.mockRejectedValue(new Error('Nominatim down'));
   // El enrutador simulado sigue las paradas en el orden recibido, con un punto cada ~1 km.
   routeMock.mockImplementation(async (wps: { lat: number; lng: number }[]) => {
     const points = trackThrough(wps);
@@ -296,6 +301,19 @@ describe('POST /planner/assistant — stages end where you can sleep', () => {
     expect(down.body.warnings.some((w: string) => w.startsWith('nolodging:'))).toBe(false);
     expect(down.body.stageEnds[0].lodged).toBe(false);
     expect(down.body.stageEnds).toHaveLength(1);
+  });
+
+  it('PLAN-044b — with Overpass down, lodging comes from Nominatim instead', async () => {
+    const { user } = createUser(testDb);
+    ask();
+    const a = SEG['Madrid, España'], b = SEG['Cercedilla, España'], f = 0.45;
+    overpassMock.mockRejectedValue(new Error('Overpass down'));
+    nominatimMock.mockResolvedValue([hotel(1, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)]);
+    const r = await post(user.id, PROMPT);
+    expect(r.status).toBe(200);
+    expect(nominatimMock).toHaveBeenCalled();
+    expect(r.body.stageEnds[0].lodged).toBe(true);
+    expect(r.body.warnings).not.toContain('nolodgingdata');
   });
 
   it('PLAN-045 — no days / km_per_day means no stage cuts and no lodging lookup', async () => {

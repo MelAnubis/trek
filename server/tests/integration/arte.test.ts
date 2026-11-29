@@ -6,6 +6,22 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from 'vites
 import request from 'supertest';
 import type { Application } from 'express';
 
+// The illustrations catalog lives in the illustrations repo and is synced at
+// run time, not committed here (arte/app/data is not in git). So the app is
+// served from a scratch copy of arte/app with a minimal catalog of its own,
+// and the tests never depend on data a fresh checkout does not have.
+const { arteTmp } = vi.hoisted(() => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trek-arte-'));
+  fs.cpSync(path.resolve(__dirname, '../../../arte/app'), dir, { recursive: true });
+  fs.mkdirSync(path.join(dir, 'data'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'data', 'catalogo-patrimonio.json'), JSON.stringify({ entradas: [] }));
+  process.env.ARTE_DIR = dir;
+  return { arteTmp: dir as string };
+});
+
 const { testDb, dbMock } = vi.hoisted(() => {
   const Database = require('better-sqlite3');
   const db = new Database(':memory:');
@@ -65,6 +81,8 @@ beforeEach(() => {
 });
 
 afterAll(() => {
+  require('node:fs').rmSync(arteTmp, { recursive: true, force: true });
+  delete process.env.ARTE_DIR;
   testDb.close();
 });
 
