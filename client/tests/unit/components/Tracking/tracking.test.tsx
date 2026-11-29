@@ -44,6 +44,16 @@ describe('trackingModel', () => {
     expect(JSON.parse(atob(colotaSetupLink('https://x', 't').split('=').slice(1).join('=')))).not.toHaveProperty('customFields')
   })
 
+  it('a detailed Colota link takes a fix every 3 s, still sent in batches every minute', () => {
+    const link = colotaSetupLink('https://trek.example/api/tracking/overland', 'trk_abc', 'Pixel', 'detail')
+    expect(JSON.parse(atob(link.slice('colota://setup?config='.length)))).toEqual({
+      endpoint: 'https://trek.example/api/tracking/overland', apiTemplate: 'overland', httpMethod: 'POST',
+      interval: 3, distance: 0, syncInterval: 60, overlandBatchSize: 100, sendTransitions: true,
+      auth: { type: 'bearer', bearerToken: 'trk_abc' },
+      customFields: [{ key: 'device_id', value: 'Pixel' }],
+    })
+  })
+
   it('a live Colota link sends each fix at once, OwnTracks-style, saying its speed is in m/s', () => {
     const link = colotaSetupLink('https://trek.example/api/tracking/overland', 'trk_abc', 'Pixel', 'live')
     expect(JSON.parse(atob(link.slice('colota://setup?config='.length)))).toEqual({
@@ -118,6 +128,10 @@ describe('Settings → Tracking en vivo', () => {
     expect((screen.getByTestId('colota-link') as HTMLInputElement).value).toBe(
       colotaSetupLink(`${window.location.origin}/api/tracking/overland`, 'trk_secretTokenwXyZ', 'Pixel de Juanma', 'live'))
     expect(screen.getByTestId('colota-mode-live').getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(screen.getByTestId('colota-mode-detail'))
+    expect((screen.getByTestId('colota-link') as HTMLInputElement).value).toBe(
+      colotaSetupLink(`${window.location.origin}/api/tracking/overland`, 'trk_secretTokenwXyZ', 'Pixel de Juanma', 'detail'))
+    expect(screen.getByText('Detailed')).toBeInTheDocument()
   })
 
   it('a phone in a named zone says which', async () => {

@@ -1,8 +1,9 @@
 /**
  * Colota setup (5.9.1): the device's `colota://setup` link as a QR to scan
  * with the phone's camera, a button that opens it when Trek is already open
- * on that phone, and the link itself to copy — in two modes: a batch every
- * minute (the default, light on the battery) or live, each fix as it comes.
+ * on that phone, and the link itself to copy — in three modes: a batch every
+ * minute (the default, light on the battery), detailed (a fix every 3 s, still
+ * sent once a minute) or live, each fix as it comes.
  * Shown only beside a token just made: the link carries that token, so it is
  * as secret as the token, and the QR is drawn here in the browser — the
  * token never leaves it.
@@ -14,7 +15,7 @@ import { useTranslation } from '../../i18n'
 import { CopyField } from './CopyField'
 import { colotaSetupLink, type ColotaMode } from './trackingModel'
 
-const MODES: ColotaMode[] = ['batch', 'live']
+const MODES: ColotaMode[] = ['batch', 'detail', 'live']
 
 export function ColotaSetup({ endpoint, token, deviceName }: { endpoint: string; token: string; deviceName?: string }) {
   const { t } = useTranslation()
