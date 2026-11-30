@@ -26,7 +26,7 @@ services:
       - LOG_LEVEL=${LOG_LEVEL:-info}
       # TREK_ALLOWED_ORIGINS / TREK_APP_URL en .env los cambian (p. ej. en el servidor Linux de la nube,
       # con los puertos estándar 80/443); sin ellos, los de siempre con el puerto 446.
-      - ALLOWED_ORIGINS=${TREK_ALLOWED_ORIGINS:-https://trekwanderer.info:446,https://go.trekwanderer.info:446,https://www.trekwanderer.info:446,https://rodadas.info:446,https://www.rodadas.info:446,https://estodobajada.com:446,https://www.estodobajada.com:446,https://localhost:446}
+      - ALLOWED_ORIGINS=${TREK_ALLOWED_ORIGINS:-https://trekwanderer.info:446,https://go.trekwanderer.info:446,https://www.trekwanderer.info:446,https://estodobajada.com:446,https://www.estodobajada.com:446,https://localhost:446}
       - FORCE_HTTPS=true
       - TRUST_PROXY=1
       - APP_URL=${TREK_APP_URL:-https://www.trekwanderer.info:446}

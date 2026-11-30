@@ -6,13 +6,13 @@
 
 # Trek Wanderer
 
-**My personal self-hosted travel planner — running at [rodadas.info](https://rodadas.info:446)**
+**My personal self-hosted travel planner — running at [www.trekwanderer.info](https://www.trekwanderer.info)**
 
 A fork of [TREK](https://github.com/mauriceboe/TREK) with a glassmorphism redesign and custom branding.
 
 <br />
 
-[![Live](https://img.shields.io/badge/Live-rodadas.info-6366f1?style=for-the-badge)](https://rodadas.info:446)
+[![Live](https://img.shields.io/badge/Live-trekwanderer.info-6366f1?style=for-the-badge)](https://www.trekwanderer.info)
 [![License](https://img.shields.io/badge/license-AGPL_v3-6B7280?style=for-the-badge)](LICENSE)
 
 </div>
@@ -92,7 +92,7 @@ See `.env.example` for all available options including:
 
 ## My setup
 
-Running on a home server behind a reverse proxy at **[rodadas.info:446](https://rodadas.info:446)**.
+Running on a cloud VPS (Docker Compose behind nginx) at **[www.trekwanderer.info](https://www.trekwanderer.info)**.
 
 - Docker Compose on a Linux server
 - Nginx reverse proxy with SSL
@@ -109,5 +109,5 @@ This project is developed independently and is not affiliated with or endorsed b
 ---
 
 <div align="center">
-  <sub>Built with ❤️ on top of TREK · Running at <a href="https://rodadas.info:446">rodadas.info</a></sub>
+  <sub>Built with ❤️ on top of TREK · Running at <a href="https://www.trekwanderer.info">trekwanderer.info</a></sub>
 </div>

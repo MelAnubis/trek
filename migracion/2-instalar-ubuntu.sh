@@ -143,7 +143,7 @@ if [[ $PUERTOS_ESTANDAR -eq 1 ]]; then
   set_env TREK_HTTP_PORT 80
   set_env TREK_HTTPS_PORT 443
   set_env TREK_APP_URL https://www.trekwanderer.info
-  set_env TREK_ALLOWED_ORIGINS "https://trekwanderer.info,https://go.trekwanderer.info,https://www.trekwanderer.info,https://rodadas.info,https://www.rodadas.info,https://estodobajada.com,https://www.estodobajada.com,https://localhost"
+  set_env TREK_ALLOWED_ORIGINS "https://trekwanderer.info,https://go.trekwanderer.info,https://www.trekwanderer.info,https://estodobajada.com,https://www.estodobajada.com,https://localhost"
   # La redirección OAuth de OneDrive también llevaba :446
   if grep -qE '^ONEDRIVE_REDIRECT_URI=.*:446' .env; then
     sed -i -E '/^ONEDRIVE_REDIRECT_URI=/ s/:446//' .env
@@ -245,7 +245,7 @@ $(printf '\033[1;32m')Trek está funcionando en el servidor.$(printf '\033[0m')
 Siguientes pasos:
   1. Prueba sin tocar DNS (en tu PC añade al fichero hosts: "$IP www.trekwanderer.info")
      y entra en https://www.trekwanderer.info$([[ $PUERTOS_ESTANDAR -eq 1 ]] || echo ':446')
-  2. Cambia los registros DNS (A) de trekwanderer.info, www, go, rodadas.info, www,
+  2. Cambia los registros DNS (A) de trekwanderer.info, www, go,
      estodobajada.com, www  ->  $IP
   3. Cuando el DNS apunte aquí: sudo bash $PAQUETE/3-certificados-ubuntu.sh --email tu@correo
      (certificados Let's Encrypt propios del servidor, con renovación automática)

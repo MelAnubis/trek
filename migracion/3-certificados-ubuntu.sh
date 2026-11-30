@@ -17,7 +17,7 @@ set -euo pipefail
 
 DIR=/opt/trek
 EMAIL=""
-DOMINIOS="trekwanderer.info www.trekwanderer.info go.trekwanderer.info rodadas.info www.rodadas.info estodobajada.com www.estodobajada.com"
+DOMINIOS="trekwanderer.info www.trekwanderer.info go.trekwanderer.info estodobajada.com www.estodobajada.com"
 PRUEBA=""
 
 while [[ $# -gt 0 ]]; do

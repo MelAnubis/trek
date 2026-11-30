@@ -46,7 +46,7 @@ Para no perder nada de lo que se haga entre el ensayo y el cambio de DNS:
 sudo bash ~/trek-migracion/2-instalar-ubuntu.sh --paquete ~/trek-migracion --forzar
 ```
 
-Después cambia los registros DNS **A** (trekwanderer.info, www, go, rodadas.info, www, estodobajada.com, www) a la IP del servidor y, cuando resuelvan:
+Después cambia los registros DNS **A** (trekwanderer.info, www, go, estodobajada.com, www) a la IP del servidor y, cuando resuelvan:
 
 ```bash
 sudo bash ~/trek-migracion/3-certificados-ubuntu.sh --email tu@correo
@@ -70,3 +70,20 @@ cd /opt/trek && git pull && docker compose up -d --build trek
 ## Volver atrás
 
 En Windows: `docker compose up -d` y devolver el DNS a la IP de casa.
+
+## Todo en uno: `migrar-vps.ps1` (VPS vps-887782-mix.servidor.hosting)
+
+```powershell
+cd C:\003Trek\trek-main
+powershell -ExecutionPolicy Bypass -File .\migracion\migrar-vps.ps1 -Fase Ensayo
+powershell -ExecutionPolicy Bypass -File .\migracion\migrar-vps.ps1 -Fase Definitiva
+powershell -ExecutionPolicy Bypass -File .\migracion\migrar-vps.ps1 -Fase Comprobar
+powershell -ExecutionPolicy Bypass -File .\migracion\migrar-vps.ps1 -Fase Certificados -Email tu@correo
+```
+
+- La primera vez instala tu clave SSH en el VPS (pide la contraseña de root una vez); el resto va con clave.
+- Puertos 80/443 en el VPS, y además 446 (URL antiguas: app Android, Overland/Colota, conector de Claude) y 8088 (redirige).
+- Immich (:423) sigue en casa (Bikepack va dentro de Trek): el contenedor `trek_puente_casa` del VPS reenvía esa conexión a junglevpn.softether.net sin descifrarlas.
+- La URL de Immich de los usuarios (http://192.168.1.37:2283, solo visible en casa) pasa a https://www.trekwanderer.info:423.
+- Solo se sube el backup más reciente. Valhalla propio desactivado (7 GB de RAM); `-ConValhalla` lo activa con 4 GB de swap.
+- Ficheros solo del VPS: `vps/` -> /opt/trek/nginx/nginx-vps.conf, nginx/puente-casa.conf y docker-compose.override.yml.
