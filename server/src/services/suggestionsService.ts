@@ -134,13 +134,19 @@ function routeBBox(
 
 // ── Source A: Overpass API ────────────────────────────────────────────────────
 
-/** Public Overpass mirrors tried in order.  Some block data-center IPs. */
-const OVERPASS_ENDPOINTS = [
+/** Public Overpass mirrors.  Some block data-center IPs (the VPS: 406/429/timeouts). */
+const OVERPASS_PUBLIC = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   'https://overpass.openstreetmap.fr/api/interpreter',
 ];
+
+/** Own instances from OVERPASS_URLS (.env, e.g. NextGIS with a key) plus the public mirrors. */
+function overpassEndpoints(): string[] {
+  const own = (process.env.OVERPASS_URLS ?? '').split(',').map((u) => u.trim()).filter(Boolean);
+  return [...new Set([...own, ...OVERPASS_PUBLIC])];
+}
 
 /**
  * Build a short Overpass QL query using a global [bbox:...] filter.
@@ -201,7 +207,7 @@ async function fetchFromOverpass(query: string): Promise<OverpassElement[]> {
 
   try {
     // Promise.any resolves with the FIRST mirror that returns results
-    return await Promise.any(OVERPASS_ENDPOINTS.map(tryEndpoint));
+    return await Promise.any(overpassEndpoints().map(tryEndpoint));
   } catch {
     // AggregateError: every mirror failed
     return [];

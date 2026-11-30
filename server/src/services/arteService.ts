@@ -28,10 +28,19 @@ const TERRAIN_TTL = 90 * DAY;
 const OVERPASS_MAX_BYTES = 80 * 1024 * 1024;
 const USER_AGENT = 'ESTODOBAJADA-arte/1.0 (mapas ilustrados de bikepacking)';
 
-const OVERPASS_ENDPOINTS = [
+const OVERPASS_PUBLIC = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
 ];
+
+/**
+ * Primero las instancias de OVERPASS_URLS (.env, p. ej. NextGIS con clave propia), luego las
+ * públicas. Desde el VPS las públicas rechazan (406/429) o no contestan; en casa iban.
+ */
+export function overpassEndpoints(): string[] {
+  const own = (process.env.OVERPASS_URLS ?? '').split(',').map((u) => u.trim()).filter(Boolean);
+  return [...new Set([...own, ...OVERPASS_PUBLIC])];
+}
 
 /** Carpeta de la app estática: /app/arte en la imagen, <repo>/arte/app en desarrollo. */
 export function arteAppDir(): string | null {
@@ -82,7 +91,7 @@ export function overpassQuery(query: string): Promise<{ file: string; cache: 'HI
 
   const job = (async () => {
     let lastErr: unknown = null;
-    for (const url of OVERPASS_ENDPOINTS) {
+    for (const url of overpassEndpoints()) {
       try {
         const res = await fetch(url, {
           method: 'POST',
@@ -91,7 +100,7 @@ export function overpassQuery(query: string): Promise<{ file: string; cache: 'HI
             'User-Agent': USER_AGENT,
           },
           body: 'data=' + encodeURIComponent(query),
-          signal: AbortSignal.timeout(180_000),
+          signal: AbortSignal.timeout(90_000),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const buf = Buffer.from(await res.arrayBuffer());
@@ -103,6 +112,7 @@ export function overpassQuery(query: string): Promise<{ file: string; cache: 'HI
         return { file, cache: 'MISS' as const };
       } catch (e) {
         lastErr = e;
+        logError(`Arte overpass: ${url.replace(/nextgis\.com\/[^/]+/, 'nextgis.com/<clave>')}: ${e instanceof Error ? e.message : e}`);
       }
     }
     // Sin red: una copia caducada es mejor que nada.

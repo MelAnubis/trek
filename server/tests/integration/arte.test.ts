@@ -65,7 +65,7 @@ import { resetTestDb } from '../helpers/test-db';
 import { createUser, createAdmin, createTrip } from '../helpers/factories';
 import { authCookie } from '../helpers/auth';
 import { invalidatePermissionsCache } from '../../src/services/permissions';
-import { safeSyncPath } from '../../src/services/arteService';
+import { safeSyncPath, overpassEndpoints } from '../../src/services/arteService';
 import { buildGpx } from '../../src/services/arteTrekService';
 
 const app: Application = createApp();
@@ -189,6 +189,22 @@ describe('Arte — app y datos', () => {
     expect(safeSyncPath('app/data/.oculto.json')).toBeNull();
     expect(safeSyncPath('app/data/dibujos/x.html')).toBeNull();
     expect(safeSyncPath('app/data/a\\b.json')).toBeNull();
+  });
+
+  it('ARTE-014 — Overpass: primero las instancias propias de OVERPASS_URLS, luego las públicas, sin repetir', () => {
+    const before = process.env.OVERPASS_URLS;
+    try {
+      delete process.env.OVERPASS_URLS;
+      expect(overpassEndpoints()).toEqual(['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']);
+      process.env.OVERPASS_URLS = ' https://overpass.nextgis.com/k/api/interpreter , https://overpass-api.de/api/interpreter,';
+      expect(overpassEndpoints()).toEqual([
+        'https://overpass.nextgis.com/k/api/interpreter',
+        'https://overpass-api.de/api/interpreter',
+        'https://overpass.kumi.systems/api/interpreter',
+      ]);
+    } finally {
+      if (before === undefined) delete process.env.OVERPASS_URLS; else process.env.OVERPASS_URLS = before;
+    }
   });
 });
 
