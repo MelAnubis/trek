@@ -73,11 +73,18 @@ for d in $DOMINIOS; do ARGS+=(-d "$d"); done
 echo "==> Pidiendo el certificado (nginx se para unos segundos)"
 mkdir -p "$DIR/certs"
 cp -a "$DIR/certs" "$DIR/certs.windows.$(date +%Y%m%d)" 2>/dev/null || true
+# Los hooks de renewal-hooks/ solo corren en `certbot renew`: en la primera emisión hay que
+# liberar el puerto 80 a mano (y volver a arrancar nginx pase lo que pase).
+docker stop trek_nginx >/dev/null 2>&1 || true
+trap 'cd "$DIR" && docker compose up -d nginx >/dev/null 2>&1 || docker start trek_nginx >/dev/null 2>&1 || true' EXIT
 certbot certonly --standalone --non-interactive --agree-tos -m "$EMAIL" \
   --cert-name trek --expand $PRUEBA "${ARGS[@]}"
 # certonly solo lanza el deploy-hook si emite uno nuevo: copia siempre por si acaso
 RENEWED_LINEAGE=/etc/letsencrypt/live/trek sh /etc/letsencrypt/renewal-hooks/deploy/trek-copiar-certs.sh
 cd "$DIR" && docker compose up -d nginx
+trap - EXIT
+# El puente de Immich (si existe) también sirve este certificado
+docker restart trek_puente_casa >/dev/null 2>&1 || true
 
 echo "==> Probando la renovación automática (simulada)"
 certbot renew --dry-run --cert-name trek
