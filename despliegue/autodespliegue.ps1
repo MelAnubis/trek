@@ -17,7 +17,7 @@
 #>
 [CmdletBinding()]
 param(
-  [string]$Proyecto = (Split-Path -Parent $PSScriptRoot),
+  [string]$Proyecto = '',          # por defecto, la carpeta que contiene despliegue\
   [string]$Rama = 'main',
   [int]$EsperaMin = 2,          # el ultimo commit tiene que tener esta edad (no desplegar a medias una tanda de push)
   [string]$AvisoUrl = '',       # p. ej. https://ntfy.sh/tu-tema-secreto
@@ -26,6 +26,11 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
+# Windows PowerShell 5.1 deja $PSScriptRoot vacio en los valores por defecto de param(): se calcula aqui
+if (-not $Proyecto) {
+  $aqui = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
+  $Proyecto = Split-Path -Parent $aqui
+}
 # Git y Docker Desktop en el PATH aunque la tarea arranque con un entorno minimo
 foreach ($d in "$env:ProgramFiles\Git\cmd", "$env:ProgramFiles\Docker\Docker\resources\bin") {
   if ((Test-Path $d) -and ($env:Path -notlike "*$d*")) { $env:Path = "$d;$env:Path" }
