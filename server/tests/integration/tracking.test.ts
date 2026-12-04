@@ -457,7 +457,9 @@ describe('Matched lines kept on the server (5.7.29)', () => {
     expect(before.body.matches).toEqual({});
     expect((await request(app).get(`/api/tracking/devices/${device.id}/matches`).query({ from: '2026-11-01T23:00:00.000Z', to: '2026-11-02T22:59:59.999Z' }).set('Cookie', authCookie(other.id))).status).toBe(404);
     expect((await request(app).put(`/api/tracking/devices/${device.id}/matches`).set('Cookie', authCookie(other.id)).send({ entries: [e1] })).status).toBe(404);
-    expect((await put([{ ...e1, line: [[400, 0], [0, 0]] }])).status).toBe(400);
+    // A line that cannot be kept is left out, not the good ones beside it (5.9.3).
+    const e3 = { ...e1, key: 'm29|w|other', group: 'm29|w|other' };
+    expect((await put([{ ...e1, key: 'm29|bad', group: 'm29|bad', line: [[400, 0], [0, 0]] }, e3])).body).toEqual({ saved: 1 });
     expect((await put('nope')).status).toBe(400);
   });
 });
@@ -616,5 +618,97 @@ describe('Colota and OwnTracks (5.9.1)', () => {
     await post(bearer(token), { locations: [fix(6, 1004)] }, 'Overland/2.4 CFNetwork Darwin');
     expect(alt()).toBeCloseTo(1004 - N, 1);
     expect((await set(null)).body.device.altitude_ref).toBeNull();
+  });
+});
+
+describe('Review of the live tracking (5.9.3)', () => {
+  it('TRACKING-032 — a batch sent as text/plain (or with no Content-Type) is read, not answered "ok" with nothing stored', async () => {
+    const { user } = createUser(testDb);
+    const { token } = await newDevice(user.id);
+    const body = JSON.stringify({ locations: [point(-5.84, 43.36, iso(3)), point(-5.83, 43.36, iso(2))] });
+    const plain = await request(app).post('/api/tracking/overland').set('Authorization', `Bearer ${token}`).set('Content-Type', 'text/plain').send(body);
+    expect(plain.status).toBe(200);
+    expect(plain.body).toMatchObject({ result: 'ok', stored: 2 });
+    // Not JSON at all: refused, so the phone keeps it.
+    const junk = await request(app).post('/api/tracking/overland').set('Authorization', `Bearer ${token}`).set('Content-Type', 'text/plain').send('lat=1&lon=2');
+    expect(junk.status).toBe(400);
+    expect(junk.body.result).not.toBe('ok');
+  });
+
+  it('TRACKING-033 — a body in a format Trek does not know is refused (400), never "ok"; an empty test still is ok', async () => {
+    const { user } = createUser(testDb);
+    const { device, token } = await newDevice(user.id);
+    const post = (b: unknown) => request(app).post('/api/tracking/overland').set('Authorization', `Bearer ${token}`).send(b as object);
+    const fc = await post({ type: 'FeatureCollection', features: [point(-5.84, 43.36, iso(3))] });
+    expect(fc.status).toBe(400);
+    expect(fc.body.result).toBe('unrecognized_format');
+    expect((await post([1, 2])).status).toBe(400);
+    expect((await post({})).body).toMatchObject({ result: 'ok' });
+    expect((await post({ locations: [] })).body).toMatchObject({ result: 'ok' });
+    // OwnTracks with nothing to send gets its own answer, an empty list.
+    expect((await post([])).body).toEqual([]);
+    const log = testDb.prepare('SELECT http_status FROM tracking_ingests WHERE device_id = ? ORDER BY id').all(device.id) as { http_status: number }[];
+    expect(log.map(r => r.http_status)).toEqual([400, 400, 200, 200, 200]);
+  });
+
+  it('TRACKING-034 — a time with no zone is UTC, wherever the server runs', async () => {
+    const { user } = createUser(testDb);
+    const { token } = await newDevice(user.id);
+    const t = new Date(Date.now() - 600_000).toISOString().slice(0, 19); // 2026-12-04T10:00:00, no Z
+    const res = await send(token, [point(-5.84, 43.36, t), point(-5.83, 43.36, t.replace('T', ' ').slice(0, 16) + ':30')]);
+    expect(res.body).toMatchObject({ stored: 2, invalid: 0 });
+    const rows = (testDb.prepare('SELECT ts FROM tracking_points').all() as { ts: string }[]).map(r => r.ts);
+    expect(rows).toContain(`${t}.000Z`);
+    expect(rows).toContain(`${t.slice(0, 16)}:30.000Z`);
+  });
+
+  it('TRACKING-035 — retention is applied every night to every device, also one that stopped sending', async () => {
+    const { user } = createUser(testDb);
+    const { device, token } = await newDevice(user.id);
+    await send(token, [point(-5.84, 43.36, iso(60 * 24 * 3)), point(-5.83, 43.36, iso(10))]);
+    // Set straight in the database: the PATCH would prune by itself.
+    testDb.prepare('UPDATE tracking_devices SET retention_days = 2 WHERE id = ?').run(device.id);
+    const { pruneAll } = await import('../../src/services/trackingService');
+    expect(pruneAll()).toBe(1);
+    expect((testDb.prepare('SELECT COUNT(*) n FROM tracking_points').get() as { n: number }).n).toBe(1);
+  });
+
+  it('TRACKING-036 — the calendar puts each fix on its day in the viewer\'s time zone, summer time or not', async () => {
+    const { user } = createUser(testDb);
+    const { device, token } = await newDevice(user.id);
+    // 2026-07-14 22:30 UTC is 00:30 on 15 July in Madrid (UTC+2 in summer); 2026-11-20 23:30 UTC is 00:30 on 21 November (UTC+1).
+    testDb.prepare('INSERT INTO tracking_points (device_id, ts, lat, lng) VALUES (?, ?, 43.36, -5.84), (?, ?, 43.36, -5.84), (?, ?, 43.36, -5.84)')
+      .run(device.id, '2026-07-14T22:30:00.000Z', device.id, '2026-07-14T21:30:00.000Z', device.id, '2026-11-20T23:30:00.000Z');
+    void token;
+    const days = await request(app).get(`/api/tracking/devices/${device.id}/days`).query({ offset: 60, tz: 'Europe/Madrid' }).set('Cookie', authCookie(user.id));
+    expect(days.body.days.map((d: { day: string; points: number }) => [d.day, d.points])).toEqual([['2026-11-21', 1], ['2026-07-15', 1], ['2026-07-14', 1]]);
+    // An unknown zone falls back to the offset.
+    const bad = await request(app).get(`/api/tracking/devices/${device.id}/days`).query({ offset: 60, tz: 'Mars/Olympus' }).set('Cookie', authCookie(user.id));
+    expect(bad.status).toBe(200);
+    expect(bad.body.days[0].day).toBe('2026-11-21');
+  });
+
+  it('TRACKING-037 — a long matched line (a day\'s drive, tens of thousands of points) is kept', async () => {
+    const { user } = createUser(testDb);
+    const { device } = await newDevice(user.id);
+    const long: [number, number][] = Array.from({ length: 30_000 }, (_, i) => [40 + i * 1e-5, -3.9]);
+    const e = { key: 'm29|auto|a|b|30000', group: 'm29|auto|a', from: '2026-11-02T08:00:00.000Z', to: '2026-11-02T14:00:00.000Z', line: long };
+    const res = await request(app).put(`/api/tracking/devices/${device.id}/matches`).set('Cookie', authCookie(user.id)).send({ entries: [e] });
+    expect(res.body).toEqual({ saved: 1 });
+  });
+
+  it('TRACKING-038 — a link\'s answer follows each new upload at once', async () => {
+    const { user } = createUser(testDb);
+    const { device, token } = await newDevice(user.id);
+    const share = await request(app).post(`/api/tracking/devices/${device.id}/share`).set('Cookie', authCookie(user.id)).send({ hours: 2 });
+    const link = share.body.device.share.token as string;
+    await send(token, [point(-5.84, 43.36, iso(-0.1))]);
+    expect((await request(app).get(`/api/tracking/public/${link}`)).body.track).toHaveLength(1);
+    await send(token, [point(-5.83, 43.37, iso(-0.2))]);
+    const pub = await request(app).get(`/api/tracking/public/${link}`);
+    expect(pub.body.track).toHaveLength(2);
+    expect(pub.body.last_position).toMatchObject({ lat: 43.37, lng: -5.83 });
+    await request(app).delete(`/api/tracking/devices/${device.id}/share`).set('Cookie', authCookie(user.id));
+    expect((await request(app).get(`/api/tracking/public/${link}`)).status).toBe(404);
   });
 });

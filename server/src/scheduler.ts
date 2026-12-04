@@ -312,6 +312,24 @@ function startIdempotencyCleanup(): void {
   }, { timezone: tz });
 }
 
+// Tracking retention (5.9.3): nightly, every device's old points go even if the phone stopped sending
+let trackingPruneTask: ScheduledTask | null = null;
+
+function startTrackingPrune(): void {
+  if (trackingPruneTask) { trackingPruneTask.stop(); trackingPruneTask = null; }
+  const run = () => {
+    try {
+      const { pruneAll } = require('./services/trackingService');
+      const n = pruneAll();
+      if (n > 0) logInfo(`Tracking retention: removed ${n} old point(s)`);
+    } catch (err: unknown) {
+      logError(`Tracking retention: ${err instanceof Error ? err.message : err}`);
+    }
+  };
+  run();
+  trackingPruneTask = cron.schedule('41 3 * * *', run, { timezone: process.env.TZ || 'UTC' });
+}
+
 // Trek photo cache cleanup: every 2 hours — evict disk files and DB rows past their 1h TTL
 let trekPhotoCacheTask: ScheduledTask | null = null;
 
@@ -444,4 +462,4 @@ function stop(): void {
   if (airtrailSyncTask) { airtrailSyncTask.stop(); airtrailSyncTask = null; }
 }
 
-export { start, stop, startDemoReset, startTripReminders, startTodoReminders, startVersionCheck, startIdempotencyCleanup, startTrekPhotoCacheCleanup, startAirTrailSync, startPhotoMetadataBackfill, startArteSync, loadSettings, saveSettings, VALID_INTERVALS };
+export { start, stop, startDemoReset, startTripReminders, startTodoReminders, startVersionCheck, startIdempotencyCleanup, startTrackingPrune, startTrekPhotoCacheCleanup, startAirTrailSync, startPhotoMetadataBackfill, startArteSync, loadSettings, saveSettings, VALID_INTERVALS };

@@ -67,6 +67,11 @@ router.post('/tracking/overland', (req: Request, res: Response) => {
     return res.status(413).json({ result: 'too_many_points' });
   }
 
+  if (!tracking.isKnownBody(req.body)) {
+    tracking.logIngest(device.id, 400, null, client);
+    return res.status(400).json({ result: 'unrecognized_format' });
+  }
+
   // One endpoint, two formats (5.9.1): Overland batches (Overland, Colota in
   // batch sync) and single messages (OwnTracks in HTTP mode, Colota in instant
   // sync). Each gets the answer its app takes as delivered: Overland's
@@ -204,7 +209,8 @@ router.get('/tracking/devices/:id/days', authenticate, (req: Request, res: Respo
   const id = deviceId(req);
   if (!id) return res.status(400).json({ error: 'Invalid id' });
   const offset = Number(req.query.offset ?? 0);
-  const days = tracking.getDays((req as AuthRequest).user.id, id, Number.isFinite(offset) ? offset : 0);
+  const tz = typeof req.query.tz === 'string' ? req.query.tz : undefined;
+  const days = tracking.getDays((req as AuthRequest).user.id, id, Number.isFinite(offset) ? offset : 0, tz);
   if (!days) return res.status(404).json({ error: 'Device not found' });
   res.json({ days });
 });

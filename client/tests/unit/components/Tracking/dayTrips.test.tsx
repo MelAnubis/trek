@@ -6,7 +6,7 @@ import { http, HttpResponse } from 'msw'
 import { server } from '../../../helpers/msw/server'
 import { render, screen, fireEvent, waitFor, within } from '../../../helpers/render'
 import TrackingPage from '../../../../src/pages/TrackingPage'
-import { joinsLive, splitTrips, localToday, type TrackPoint, type TrackingDevice } from '../../../../src/components/Tracking/trackingModel'
+import { joinsLive, splitTrips, localToday, localDayRange, type TrackPoint, type TrackingDevice } from '../../../../src/components/Tracking/trackingModel'
 
 const day = localToday()
 const base = Date.parse(`${day}T08:00:00`)
@@ -119,5 +119,38 @@ describe('how far a trip went (5.7.27)', () => {
     ride[50] = p(40.745, -3.9)
     const straight = metres(ride[0], ride[100])
     expect(Math.abs(pathLength(ride) - straight)).toBeLessThan(straight * 0.02)
+  })
+})
+
+describe('days picked quickly, answers out of order (5.9.3)', () => {
+  const device: TrackingDevice = {
+    id: 1, name: 'Pixel', token_hint: 'Ab12', overland_device_id: 'x', created_at: '2026-10-29T10:00:00Z', last_seen_at: null,
+    last_position: null, battery_level: 0.8, battery_state: 'unplugged', status: 'stopped', status_at: null, retention_days: null, share: null,
+  }
+  const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return localToday(d) })()
+  it('the track shown is the day picked last, not the one whose answer came last', async () => {
+    try { localStorage.setItem('trek-tracking-snap', '0') } catch { /* none */ }
+    const stats = (km: number) => ({ distance_m: km * 1000, start: dayPoints[0].ts, end: dayPoints[dayPoints.length - 1].ts, duration_s: 9000, motion: 'cycling' })
+    server.use(
+      http.get('/api/tracking/devices', () => HttpResponse.json({ devices: [device] })),
+      http.get('/api/tracking/devices/1/track', async ({ request }) => {
+        const from = new URL(request.url).searchParams.get('from')
+        // Yesterday's answer is slow and comes back after today's.
+        if (from === localDayRange(yesterday).from) {
+          await new Promise(r => setTimeout(r, 400))
+          return HttpResponse.json({ points: dayPoints.slice(0, 5), total: 5, hidden: 0, stats: stats(5) })
+        }
+        return HttpResponse.json({ points: dayPoints, total: dayPoints.length, hidden: 0, stats: stats(30) })
+      }),
+      http.get('/api/tracking/devices/1/days', () => HttpResponse.json({ days: [{ day, points: dayPoints.length }, { day: yesterday, points: 5 }] })),
+      http.get('/api/tracking/devices/1/ingests', () => HttpResponse.json({ ingests: [] })),
+    )
+    render(<TrackingPage />)
+    await waitFor(() => expect(screen.getByTestId('day-stats').textContent).toMatch(/30\.0 km/))
+    const days = within(await screen.findByTestId('day-list')).getAllByRole('button')
+    fireEvent.click(days[1])
+    fireEvent.click(days[0])
+    await new Promise(r => setTimeout(r, 600))
+    expect(screen.getByTestId('day-stats').textContent).toMatch(/30\.0 km/)
   })
 })

@@ -28,6 +28,17 @@ export const MATCH_VERSION = 'm29'
 
 /** Lines sent to the server in parts of about this many points, under its request size. */
 const SAVE_POINTS_MAX = 40_000
+/** The longest line the server keeps (server trackingService MATCH_LINE_MAX): a longer one is not sent. */
+const LINE_POINTS_MAX = 100_000
+
+/**
+ * What a track is, for matching: its size and its first and last fix. A poll
+ * that brings the same fixes back is a new array but the same track, and must
+ * not restart (or put off) a match under way.
+ */
+export function trackSignature(points: TrackPoint[]): string {
+  return points.length ? `${points.length}|${points[0].ts}|${points[points.length - 1].ts}` : '0'
+}
 
 /** Every kept line of `found` the matcher recognises, into the tab's cache. */
 export function takeKept(found: Record<string, [number, number][]>, cache: Map<string, [number, number][]>): number {
@@ -47,6 +58,7 @@ export async function keepLines(store: MatchStore, learned: LearnedLine[]): Prom
   let size = 0
   const flush = async () => { if (part.length) await store.save(part); part = []; size = 0 }
   for (const e of learned) {
+    if (e.line.length < 2 || e.line.length > LINE_POINTS_MAX) continue
     if (size + e.line.length > SAVE_POINTS_MAX || part.length >= 300) await flush()
     part.push({ ...e, key: `${MATCH_VERSION}|${e.key}`, group: `${MATCH_VERSION}|${e.group}` })
     size += e.line.length
@@ -63,8 +75,14 @@ export function useMatchedTrack(points: TrackPoint[], snap: boolean, liveDelayMs
   storeRef.current = store
   /** The tracks (by first fix) whose kept lines were already asked for. */
   const asked = useRef(new Set<string>())
+  /** When the growing track was last sent to be matched. */
+  const lastRun = useRef(0)
+  const pointsRef = useRef(points)
+  pointsRef.current = points
+  const signature = trackSignature(points)
 
   useEffect(() => {
+    const points = pointsRef.current
     // The plain points straight away, so the map never waits on the router.
     const now = linesNow(points, snap ? matchCache : undefined, snap)
     setLines(now)
@@ -73,10 +91,17 @@ export function useMatchedTrack(points: TrackPoint[], snap: boolean, liveDelayMs
     if (now.every(l => l.matched || l.inferred || l.positions.length < 2) && now.filter(l => l.inferred).every(l => l.matched)) { setStatus('matched'); return }
     const controller = new AbortController()
     const start = points[0]?.ts ?? null
-    const delay = start === lastStart.current ? liveDelayMs : 0
+    /*
+     * A growing track is matched at most every `liveDelayMs` (5.9.3): counted
+     * from the last time it was sent, not from its last new fix, so a phone
+     * sending more often than that (the public page polls every 10 s, with a
+     * 20 s pause) does not put the match off for ever.
+     */
+    const delay = start === lastStart.current ? Math.max(0, lastRun.current + liveDelayMs - Date.now()) : 0
     lastStart.current = start
     setStatus('matching')
     const timer = window.setTimeout(async () => {
+      lastRun.current = Date.now()
       const kept = storeRef.current
       // What another browser already matched comes first (5.7.29): drawn at once, nothing asked.
       const askKey = `${start}|${points.length}`
@@ -110,7 +135,8 @@ export function useMatchedTrack(points: TrackPoint[], snap: boolean, liveDelayMs
       })
     }, delay)
     return () => { controller.abort(); clearTimeout(timer) }
-  }, [points, snap, liveDelayMs])
+    // `signature` stands for `points` (read from the ref): the same fixes polled again change nothing.
+  }, [signature, snap, liveDelayMs]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return { lines, status }
 }

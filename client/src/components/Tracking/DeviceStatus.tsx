@@ -2,6 +2,8 @@ import { BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, Home, Moon, Na
 import { useTranslation } from '../../i18n'
 import { isFresh, mainMotion, minutesAgo, type TrackingDevice } from './trackingModel'
 
+const NAMED_MOTIONS = new Set(['driving', 'automotive', 'cycling', 'walking', 'running'])
+
 /** "hace 3 min", "hace 2 h", "hace 4 d" — or the time itself for older. */
 export function useAgo() {
   const { t } = useTranslation()
@@ -32,7 +34,8 @@ export function DeviceStatusChip({ device }: { device: Pick<TrackingDevice, 'sta
   else if (device.status === 'sleeping') { label = t('tracking.status.sleeping'); Icon = Moon }
   else if (!device.last_position) { label = t('tracking.status.waiting'); Icon = WifiOff }
   else if (!fresh) { label = t('tracking.status.silent'); Icon = WifiOff; color = '#b45309' }
-  else if (motion && motion !== 'stationary') { label = t(`tracking.motion.${motion}`); color = '#16a34a' }
+  // A motion the phone names that Trek has no word for (iOS "unknown", a new app's own) reads as moving, not as a raw key.
+  else if (motion && motion !== 'stationary') { label = NAMED_MOTIONS.has(motion) ? t(`tracking.motion.${motion}`) : t('tracking.status.moving'); color = '#16a34a' }
   else { label = t('tracking.motion.stationary') }
   return (
     <span data-testid="device-status" className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full ![background:var(--bg-tertiary)]"

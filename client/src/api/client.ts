@@ -820,7 +820,7 @@ export const trackingApi = {
   regenerateToken: (id: number) => apiClient.post(`/tracking/devices/${id}/token`).then(r => r.data),
   deleteDevice: (id: number) => apiClient.delete(`/tracking/devices/${id}`).then(r => r.data),
   track: (id: number, params: { from: string; to: string; max_accuracy?: number }) => apiClient.get(`/tracking/devices/${id}/track`, { params }).then(r => r.data),
-  days: (id: number, offset: number) => apiClient.get(`/tracking/devices/${id}/days`, { params: { offset } }).then(r => r.data),
+  days: (id: number, offset: number, tz?: string) => apiClient.get(`/tracking/devices/${id}/days`, { params: { offset, tz } }).then(r => r.data),
   ingests: (id: number, limit = 50) => apiClient.get(`/tracking/devices/${id}/ingests`, { params: { limit } }).then(r => r.data),
   /** The track as already matched to streets and paths (5.7.29), by the map's own keys. */
   matches: (id: number, params: { from: string; to: string }) =>

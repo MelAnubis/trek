@@ -219,3 +219,28 @@ describe('live marker heading', () => {
     expect(headingOf(track, [43.00001, -5.0], 1.4)).toBeNull()
   })
 })
+
+describe('review of the live tracking (5.9.3)', () => {
+  it('a motion Trek has no word for reads as moving, not as a raw key', async () => {
+    const { DeviceStatusChip } = await import('../../../../src/components/Tracking/DeviceStatus')
+    render(<DeviceStatusChip device={device({ last_position: { ...device().last_position!, motion: 'unknown' } })} />)
+    expect(screen.getByTestId('device-status')).toHaveTextContent('Moving')
+    expect(screen.getByTestId('device-status').textContent).not.toMatch(/tracking\./)
+  })
+
+  it('a rename that fails says so and puts the name back', async () => {
+    const errors: string[] = []
+    ;(window as unknown as { __addToast?: (m: string, type?: string) => number }).__addToast = (m, type) => { if (type === 'error') errors.push(m); return 1 }
+    server.use(
+      http.get('/api/tracking/devices', () => HttpResponse.json({ devices: [device()] })),
+      http.patch('/api/tracking/devices/1', () => HttpResponse.json({ error: 'x' }, { status: 500 })),
+    )
+    render(<TrackingTab />)
+    const input = await screen.findByLabelText('Device name') as HTMLInputElement
+    fireEvent.change(input, { target: { value: 'Otro' } })
+    fireEvent.blur(input)
+    await waitFor(() => expect(errors).toEqual(['That did not work. Please try again.']))
+    expect(input.value).toBe('Pixel')
+    delete (window as unknown as { __addToast?: unknown }).__addToast
+  })
+})
