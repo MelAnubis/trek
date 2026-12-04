@@ -72,3 +72,6 @@ uploads/
 certs/
 .env
 /valhalla/
+
+# Estado del autodespliegue (log, último commit fallido)
+.autodespliegue/

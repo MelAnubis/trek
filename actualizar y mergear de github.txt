@@ -9,3 +9,6 @@ cd client
 npm install
 npm run cap:sync
 npx cap open android
+
+AUTODESPLIEGUE (desde dic 2026): Windows y el VPS despliegan solos cada commit nuevo de main
+(cada 5 min). Ver despliegue\LEEME.md. Lo de arriba solo hace falta si el autodespliegue está parado.

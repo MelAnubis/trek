@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Paso 1 de la migración de Trek: empaqueta todo lo de Docker Desktop (Windows)
   para llevarlo a un servidor Ubuntu en la nube.
