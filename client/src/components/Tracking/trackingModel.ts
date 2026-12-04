@@ -176,6 +176,11 @@ export function utcOffsetMinutes(now = new Date()): number {
   return -now.getTimezoneOffset()
 }
 
+/** The viewer's time zone (Europe/Madrid), so the server puts each fix on its local day, summer time or not; undefined if the browser does not say. */
+export function viewerTimeZone(): string | undefined {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined } catch { return undefined }
+}
+
 export function formatDistance(m: number): string {
   return m >= 1000 ? `${(m / 1000).toFixed(m >= 100000 ? 0 : 1)} km` : `${Math.round(m)} m`
 }

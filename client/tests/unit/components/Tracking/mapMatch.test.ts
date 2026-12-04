@@ -411,6 +411,74 @@ describe('lines kept on the server (5.7.29)', () => {
   })
 })
 
+describe('a live track, polled (5.9.3)', () => {
+  const at = (i: number) => ({ ts: new Date(t0 + 2 * 86_400_000 + i * 10_000).toISOString(), lat: 40.72 + i * 0.0005, lng: -3.92, motion: 'cycling', accuracy: 8 }) as TrackPoint
+  const fetchMock = vi.fn()
+  const answer = async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(init.body as string) as { shape: { lat: number; lon: number }[] }
+    return new Response(JSON.stringify({ trip: { legs: [{ shape: encode(body.shape.map(p => [p.lat, p.lon + 0.0001] as [number, number])) }] } }), { status: 200 })
+  }
+  beforeEach(async () => {
+    resetValhallaTurns(); vi.stubGlobal('fetch', fetchMock); fetchMock.mockReset()
+    const { matchCache } = await import('../../../../src/components/Tracking/mapMatch')
+    matchCache.clear()
+  })
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('the same fixes polled again (a new list) do not stop a match under way', async () => {
+    const { renderHook, waitFor } = await import('@testing-library/react')
+    const { useMatchedTrack } = await import('../../../../src/components/Tracking/useMatchedTrack')
+    const signals: AbortSignal[] = []
+    fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
+      signals.push(init.signal as AbortSignal)
+      await new Promise(r => setTimeout(r, 80))
+      return answer(url, init)
+    })
+    const pts = Array.from({ length: 30 }, (_, i) => at(i))
+    const hook = renderHook(({ p }) => useMatchedTrack(p, true, 20_000), { initialProps: { p: pts } })
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    hook.rerender({ p: pts.map(p => ({ ...p })) })
+    hook.rerender({ p: [...pts] })
+    await waitFor(() => expect(hook.result.current.status).toBe('matched'))
+    expect(signals.some(s => s.aborted)).toBe(false)
+  })
+
+  it('a track growing faster than the pause is still matched again (the public page polls every 10 s, pauses 20 s)', async () => {
+    const { renderHook, waitFor } = await import('@testing-library/react')
+    const { useMatchedTrack } = await import('../../../../src/components/Tracking/useMatchedTrack')
+    // This Trek's own Valhalla, which is not paced like the public one.
+    const { useSettingsStore } = await import('../../../../src/store/settingsStore')
+    const settings = useSettingsStore.getState().settings
+    useSettingsStore.setState({ settings: { ...settings, valhalla_base_url: '', routing_base_url: '', valhalla_proxy: true } as never })
+    fetchMock.mockImplementation(answer)
+    let n = 30
+    const hook = renderHook(({ p }) => useMatchedTrack(p, true, 250), { initialProps: { p: Array.from({ length: n }, (_, i) => at(i)) } })
+    await waitFor(() => expect(hook.result.current.status).toBe('matched'))
+    const before = fetchMock.mock.calls.length
+    // A new fix every 100 ms, for longer than the pause: before, each one put the match off again.
+    for (let k = 0; k < 6; k++) {
+      await new Promise(r => setTimeout(r, 100))
+      n++
+      hook.rerender({ p: Array.from({ length: n }, (_, i) => at(i)) })
+    }
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(before)
+    hook.unmount()
+    useSettingsStore.setState({ settings })
+  })
+
+  it('a line longer than the server keeps is not sent', async () => {
+    const { keepLines } = await import('../../../../src/components/Tracking/useMatchedTrack')
+    const sent: { key: string }[] = []
+    const store = { load: async () => ({}), save: async (e: { key: string }[]) => { sent.push(...e) } }
+    const line = (n: number) => Array.from({ length: n }, (_, i) => [40 + i * 1e-6, -3] as [number, number])
+    await keepLines(store, [
+      { key: 'a', group: 'a', from: 'x', to: 'y', line: line(150_000) },
+      { key: 'b', group: 'b', from: 'x', to: 'y', line: line(30_000) },
+    ])
+    expect(sent.map(e => e.key)).toEqual(['m29|b'])
+  })
+})
+
 describe('which Valhalla is asked (5.7.29)', () => {
   it('this Trek\'s own one when the server has it, the public one otherwise, a configured one above both', async () => {
     const { useSettingsStore } = await import('../../../../src/store/settingsStore')

@@ -212,7 +212,11 @@ export function createApp(): express.Application {
   app.use('/api/arte/trek/composiciones', express.json({ limit: '60mb' }));
   // Overland sends up to a few thousand GeoJSON points per batch when it has
   // been offline for a while — far past the blanket 100kb.
-  app.use('/api/tracking/overland', express.json({ limit: '10mb' }));
+  // Read as JSON whatever Content-Type the app sends (some send text/plain or
+  // none): left unparsed, a batch would be answered "ok" with nothing stored
+  // and the phone would delete it. A body that is not JSON gets a 400, and the
+  // phone keeps it.
+  app.use('/api/tracking/overland', express.json({ limit: '10mb', type: () => true }));
   // "Guardar como ruta" may carry the whole day's line as drawn along the ways.
   app.use('/api/tracking/devices', express.json({ limit: '5mb' }));
   // Routing requests carry a few hundred fixes (5.7.29).

@@ -211,12 +211,25 @@ export function deleteDevice(userId: number, deviceId: number): boolean {
   return db.prepare('DELETE FROM tracking_devices WHERE id = ? AND user_id = ?').run(deviceId, userId).changes > 0;
 }
 
-/** Points past the device's retention go. Null keeps everything. */
-function prune(deviceId: number, retentionDays: number | null) {
-  if (!retentionDays || retentionDays <= 0) return;
+/**
+ * Every device's retention applied (5.9.3): run daily by the scheduler, so a
+ * phone that stopped sending does not keep its old points past the days its
+ * owner chose (ingest only prunes the device that sends).
+ */
+export function pruneAll(): number {
+  const rows = db.prepare('SELECT id, retention_days FROM tracking_devices WHERE retention_days IS NOT NULL AND retention_days > 0').all() as { id: number; retention_days: number }[];
+  let n = 0;
+  for (const r of rows) n += prune(r.id, r.retention_days);
+  return n;
+}
+
+/** Points past the device's retention go. Null keeps everything. Returns the points removed. */
+function prune(deviceId: number, retentionDays: number | null): number {
+  if (!retentionDays || retentionDays <= 0) return 0;
   const cutoff = new Date(Date.now() - retentionDays * 24 * 3600 * 1000).toISOString();
-  db.prepare('DELETE FROM tracking_points WHERE device_id = ? AND ts < ?').run(deviceId, cutoff);
+  const n = db.prepare('DELETE FROM tracking_points WHERE device_id = ? AND ts < ?').run(deviceId, cutoff).changes;
   db.prepare('DELETE FROM tracking_matches WHERE device_id = ? AND to_ts < ?').run(deviceId, cutoff);
+  return n;
 }
 
 // ── Overland ingest ────────────────────────────────────────────────────────
@@ -251,9 +264,18 @@ function isoTimestamp(v: unknown, now: number): string | null {
     return new Date(Math.round(ms)).toISOString();
   }
   if (typeof v !== 'string' || v.length > 40) return null;
-  const t = Date.parse(v);
+  const t = Date.parse(asUtc(v));
   if (!Number.isFinite(t) || t < now - MAX_AGE_MS || t > now + MAX_FUTURE_MS) return null;
   return new Date(t).toISOString();
+}
+
+/**
+ * A date and time with no zone is taken as UTC, as GPS time is: left alone,
+ * Date.parse reads it in the server's own zone, and the same fix would land
+ * an hour or two off depending on where Trek runs.
+ */
+function asUtc(v: string): string {
+  return /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(v.trim()) ? `${v.trim().replace(' ', 'T')}Z` : v;
 }
 
 export interface IngestResult {
@@ -449,13 +471,29 @@ function parseSingle(body: unknown, now: number): Parsed {
   return { points, events, result };
 }
 
-/** Whether a body is in the single-point format rather than an Overland batch. */
+/** Whether a body is in the single-point format rather than an Overland batch. An empty list is OwnTracks' (nothing to send). */
 export function isSinglePointBody(body: unknown): boolean {
-  if (Array.isArray(body)) return body.length > 0 && body.every(m => !!m && typeof m === 'object' && !('locations' in m));
+  if (Array.isArray(body)) return body.every(m => !!m && typeof m === 'object' && !('locations' in m));
   if (!body || typeof body !== 'object') return false;
   const o = body as Record<string, unknown>;
   if (Array.isArray(o.locations) || Array.isArray(o.transitions)) return false;
   return typeof o._type === 'string' || ('lat' in o && ('lon' in o || 'lng' in o));
+}
+
+/**
+ * Whether a body is something Trek can read: an Overland batch (`locations`
+ * and/or `transitions`), a single-point message or list of them, or nothing
+ * at all (an empty body or `{}`: a connection test). Anything else — another
+ * app's format, a list that is not of messages — is refused with a 400 rather
+ * than answered "ok", which would make the phone delete fixes never stored.
+ */
+export function isKnownBody(body: unknown): boolean {
+  if (body == null) return true;
+  if (Array.isArray(body)) return isSinglePointBody(body);
+  if (typeof body !== 'object') return false;
+  const o = body as Record<string, unknown>;
+  if (Object.keys(o).length === 0) return true;
+  return Array.isArray(o.locations) || Array.isArray(o.transitions) || isSinglePointBody(o);
 }
 
 /**
@@ -571,14 +609,47 @@ export function getTrack(userId: number, deviceId: number, from: string, to: str
   return { total: all.length, hidden, points: downsample(all, MAX_POINTS_RETURNED), stats: trackStats(all) };
 }
 
-/** How many points each local day holds, for the history calendar. `offsetMinutes` is the viewer's UTC offset. */
-export function getDays(userId: number, deviceId: number, offsetMinutes: number) {
+/** Whether a string is a time zone this server knows (an IANA name such as Europe/Madrid). */
+export function validTimeZone(tz: unknown): tz is string {
+  if (typeof tz !== 'string' || !tz || tz.length > 64) return false;
+  try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; }
+}
+
+/**
+ * How many points each local day holds, for the history calendar.
+ * With the viewer's time zone (5.9.3), each hour of points goes to the day it
+ * was in that zone, summer time or not; with only an offset (older clients),
+ * every day is shifted by today's offset, which puts the fixes of the hour
+ * after midnight on the wrong day across a summer-time change.
+ */
+export function getDays(userId: number, deviceId: number, offsetMinutes: number, timeZone?: string) {
   if (!deviceOf(userId, deviceId)) return null;
+  if (timeZone && validTimeZone(timeZone)) return daysInZone(deviceId, timeZone);
   const off = Math.max(-14 * 60, Math.min(14 * 60, Math.round(offsetMinutes)));
   return db.prepare(`
     SELECT date(ts, ? || ' minutes') AS day, COUNT(*) AS points, MIN(ts) AS first, MAX(ts) AS last
       FROM tracking_points WHERE device_id = ? GROUP BY day ORDER BY day DESC LIMIT 400
   `).all(`${off >= 0 ? '+' : ''}${off}`, deviceId) as { day: string; points: number; first: string; last: string }[];
+}
+
+/** The days in a time zone: points counted by UTC hour in SQL (a few thousand rows at most), each hour put on its local day here. */
+function daysInZone(deviceId: number, timeZone: string) {
+  const hours = db.prepare(`
+    SELECT substr(ts, 1, 13) AS hour, COUNT(*) AS points, MIN(ts) AS first, MAX(ts) AS last
+      FROM tracking_points WHERE device_id = ? GROUP BY hour ORDER BY hour DESC
+  `).all(deviceId) as { hour: string; points: number; first: string; last: string }[];
+  // en-CA writes dates as yyyy-mm-dd. Zones with half-hour offsets split an hour across midnight; its fixes go by its first one.
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+  const days = new Map<string, { day: string; points: number; first: string; last: string }>();
+  for (const h of hours) {
+    const day = fmt.format(new Date(h.first));
+    const d = days.get(day);
+    if (!d) { if (days.size >= 400) break; days.set(day, { day, points: h.points, first: h.first, last: h.last }); continue; }
+    d.points += h.points;
+    if (h.first < d.first) d.first = h.first;
+    if (h.last > d.last) d.last = h.last;
+  }
+  return [...days.values()];
 }
 
 function haversineM(la1: number, lo1: number, la2: number, lo2: number): number {
@@ -861,7 +932,8 @@ export function saveToPlanner(
 export interface MatchEntry { key: string; group: string; from: string; to: string; line: [number, number][] }
 
 const MATCH_KEY_MAX = 200;
-const MATCH_LINE_MAX = 20_000;
+/** Points in one kept line: a long day's drive matched along the roads runs to tens of thousands. */
+export const MATCH_LINE_MAX = 100_000;
 const MATCH_ENTRIES_MAX = 400;
 const MATCHES_RETURNED_MAX = 3000;
 
@@ -871,18 +943,23 @@ function validLine(raw: unknown): raw is [number, number][] {
     && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180);
 }
 
-/** The entries of a request that can be kept; null when the request is not a list of them at all. */
+/**
+ * The entries of a request that can be kept; null when the request is not a
+ * list of them at all. One entry that cannot be kept is left out, not the
+ * whole request: the others are good lines that would otherwise be matched
+ * again in every browser.
+ */
 export function cleanMatchEntries(raw: unknown): MatchEntry[] | null {
   if (!Array.isArray(raw) || raw.length > MATCH_ENTRIES_MAX) return null;
   const out: MatchEntry[] = [];
   for (const e of raw) {
-    if (!e || typeof e !== 'object') return null;
+    if (!e || typeof e !== 'object') continue;
     const { key, group, from, to, line } = e as Record<string, unknown>;
     const f = parseInstant(from);
     const t = parseInstant(to);
-    if (typeof key !== 'string' || !key || key.length > MATCH_KEY_MAX) return null;
-    if (typeof group !== 'string' || !group || group.length > MATCH_KEY_MAX) return null;
-    if (!f || !t || f > t || !validLine(line)) return null;
+    if (typeof key !== 'string' || !key || key.length > MATCH_KEY_MAX) continue;
+    if (typeof group !== 'string' || !group || group.length > MATCH_KEY_MAX) continue;
+    if (!f || !t || f > t || !validLine(line)) continue;
     // Six decimals is a few centimetres: all a drawn line needs.
     out.push({ key, group, from: f, to: t, line: line.map(([a, b]) => [Math.round(a * 1e6) / 1e6, Math.round(b * 1e6) / 1e6]) });
   }
@@ -941,10 +1018,29 @@ export function stopShare(userId: number, deviceId: number): TrackingDevice | nu
  * is, and the track since the link was made (at most the last day). Null for
  * an unknown or expired link.
  */
+/**
+ * What a link shows, kept while nothing it shows has changed (5.9.3): every
+ * viewer asks every 10 s, and a day of fixes read and measured each time adds
+ * up. Keyed by everything the answer depends on — a new upload changes
+ * last_seen_at — and by the minute, as the 24-hour window moves.
+ */
+const publicCache = new Map<string, { key: string; data: PublicShare }>();
+type PublicShare = ReturnType<typeof buildPublicShare>;
+
 export function getPublicShare(token: string) {
   if (!token || token.length > 100) return null;
   const row = db.prepare('SELECT * FROM tracking_devices WHERE share_token = ?').get(token) as DeviceRow | undefined;
-  if (!row || (row.share_expires_at && row.share_expires_at <= sqlNow())) return null;
+  if (!row || (row.share_expires_at && row.share_expires_at <= sqlNow())) { publicCache.delete(token); return null; }
+  const key = [row.id, row.last_seen_at, row.status, row.status_at, row.share_label, row.share_started_at, row.share_expires_at, row.name, Math.floor(Date.now() / 60_000)].join('|');
+  const hit = publicCache.get(token);
+  if (hit && hit.key === key) return hit.data;
+  const data = buildPublicShare(row);
+  if (publicCache.size >= 200) publicCache.clear();
+  publicCache.set(token, { key, data });
+  return data;
+}
+
+function buildPublicShare(row: DeviceRow) {
   const windowStart = new Date(Date.now() - PUBLIC_WINDOW_HOURS * 3600 * 1000).toISOString();
   const from = row.share_started_at && row.share_started_at > windowStart ? row.share_started_at : windowStart;
   // The imprecise fixes left out, as the owner's map does by default (5.7.27).

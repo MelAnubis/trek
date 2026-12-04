@@ -2262,6 +2262,8 @@ const es: Record<string, string | { name: string; category: string }[]> = {
   'tracking.status.sleeping': 'Dormido',
   'tracking.status.waiting': 'Esperando el primer punto',
   'tracking.status.silent': 'Sin señal',
+  'tracking.status.moving': 'En movimiento',
+  'tracking.savedPartly': 'Guardadas {n} de {total}; vuelve a pulsar Guardar para el resto',
   'tracking.motion.driving': 'En coche',
   'tracking.motion.automotive': 'En coche',
   'tracking.motion.cycling': 'En bici',

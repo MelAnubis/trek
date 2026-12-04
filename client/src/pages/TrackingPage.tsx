@@ -22,7 +22,7 @@ import { gapsOf, type TrackGap } from '../components/Tracking/mapMatch'
 import { BatteryBadge, DeviceStatusChip, useAgo } from '../components/Tracking/DeviceStatus'
 import {
   MOTION_COLORS, formatDistance, formatDuration, isFresh, joinsLive, localDayRange, localToday, motionColor, shareUrl, splitTrips, utcOffsetMinutes,
-  type DayTrip, type TrackPoint, type TrackStats, type TrackingDevice,
+  viewerTimeZone, type DayTrip, type TrackPoint, type TrackStats, type TrackingDevice,
 } from '../components/Tracking/trackingModel'
 
 const OSM = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
@@ -36,7 +36,7 @@ function tripIcon(n: number, color: string) {
   })
 }
 
-const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+const clock = (iso: string, locale?: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 
 const tripStyle = (on: boolean): React.CSSProperties => ({
   border: on ? '1.5px solid var(--text-primary)' : '1px solid var(--border-primary)',
@@ -102,17 +102,36 @@ export default function TrackingPage() {
   const range = useMemo(() => localDayRange(day), [day])
   const accuracy = hideImprecise ? GOOD_ACCURACY_M : undefined
 
+  /*
+   * Only the answer to the latest request is shown (5.9.3): days picked one
+   * after another, or a refresh crossing a change of day, could otherwise land
+   * out of order and show one day's track under another's date. A refresh that
+   * fails (no signal for a moment) keeps the track shown; only a different
+   * track that cannot be read is cleared.
+   */
+  const trackSeq = useRef(0)
+  const shownKey = useRef('')
   const loadTrack = useCallback(() => {
     if (!deviceId) return
+    const seq = ++trackSeq.current
+    const key = `${deviceId}|${range.from}|${range.to}|${accuracy ?? ''}`
     trackingApi.track(deviceId, { ...range, max_accuracy: accuracy })
-      .then((r: { points: TrackPoint[]; stats: TrackStats; total: number; hidden?: number }) => { setPoints(r.points); setStats(r.stats); setTotal(r.total); setHidden(r.hidden ?? 0) })
-      .catch(() => { setPoints([]); setStats(null); setTotal(0); setHidden(0) })
+      .then((r: { points: TrackPoint[]; stats: TrackStats; total: number; hidden?: number }) => {
+        if (seq !== trackSeq.current) return
+        shownKey.current = key
+        setPoints(r.points); setStats(r.stats); setTotal(r.total); setHidden(r.hidden ?? 0)
+      })
+      .catch(() => {
+        if (seq !== trackSeq.current || shownKey.current === key) return
+        shownKey.current = ''
+        setPoints([]); setStats(null); setTotal(0); setHidden(0)
+      })
   }, [deviceId, range, accuracy])
   useEffect(() => { loadTrack() }, [loadTrack])
 
   useEffect(() => {
     if (!deviceId) return
-    trackingApi.days(deviceId, utcOffsetMinutes()).then((r: { days: Day[] }) => setDays(r.days)).catch(() => setDays([]))
+    trackingApi.days(deviceId, utcOffsetMinutes(), viewerTimeZone()).then((r: { days: Day[] }) => setDays(r.days)).catch(() => setDays([]))
   }, [deviceId, total])
 
   // The phone's batches arrive over the websocket: the device card updates at
@@ -135,7 +154,26 @@ export default function TrackingPage() {
   // Refreshes by itself: at once when the app comes back to the front (an
   // installed PWA, a tab shown again, the network back) and every half minute
   // while visible, in case the websocket died while it was in the background.
-  useLiveRefresh(() => { void loadDevices(); if (isToday) loadTrack() }, FALLBACK_POLL_MS, !!deviceId, false)
+  /*
+   * Left open past midnight (5.9.3), the map that showed today moves on to
+   * the new today: it stays live, follows the phone and keeps refreshing,
+   * instead of freezing on what is now yesterday. A day picked by hand stays.
+   */
+  const todaySeen = useRef(localToday())
+  const rollDay = useCallback(() => {
+    const now = localToday()
+    if (now === todaySeen.current) return false
+    const before = todaySeen.current
+    todaySeen.current = now
+    setDay(d => (d === before ? now : d))
+    return true
+  }, [])
+  useEffect(() => {
+    const id = window.setInterval(rollDay, 30_000)
+    return () => clearInterval(id)
+  }, [rollDay])
+
+  useLiveRefresh(() => { void loadDevices(); if (rollDay()) return; if (isToday) loadTrack() }, FALLBACK_POLL_MS, !!deviceId, false)
 
   // The day's trips (5.7.21): shown all together or one at a time, and saved one by one or as one.
   const trips = useMemo(() => splitTrips(points), [points])
@@ -203,7 +241,7 @@ export default function TrackingPage() {
               <DeviceStatusChip device={device} />
               <span className="text-xs ![color:var(--text-muted)]">{ago(device.last_position?.recorded_at)}</span>
             </div>
-            {device.last_position?.speed != null && (
+            {fresh && device.last_position?.speed != null && (
               <div className="text-xs ![color:var(--text-muted)]">{Math.round(device.last_position.speed * 3.6)} km/h</div>
             )}
           </div>
@@ -234,7 +272,7 @@ export default function TrackingPage() {
             <>
               <div className="text-sm font-semibold ![color:var(--text-primary)]">{t('tracking.trips.one', { n: trip.n })} · {formatDistance(trip.distanceM)} · {formatDuration(trip.durationS)}</div>
               <div className="text-xs ![color:var(--text-muted)]">
-                {t('tracking.pointsCount', { n: trip.points.length })} · {clock(trip.from)}–{clock(trip.to)}
+                {t('tracking.pointsCount', { n: trip.points.length })} · {clock(trip.from, locale)}–{clock(trip.to, locale)}
               </div>
             </>
           ) : total > 0 && stats ? (
@@ -261,7 +299,7 @@ export default function TrackingPage() {
               <button key={x.n} type="button" onClick={() => setTripSel(x.n)} aria-pressed={tripSel === x.n} data-trip={x.n}
                 className="w-full flex items-center gap-2 text-left px-2.5 py-1.5 rounded-lg text-xs" style={tripStyle(tripSel === x.n)}>
                 <span className="inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold text-white flex-shrink-0" style={{ background: motionColor(x.motion) }}>{x.n}</span>
-                <span className="flex-1">{clock(x.from)}–{clock(x.to)}</span>
+                <span className="flex-1">{clock(x.from, locale)}–{clock(x.to, locale)}</span>
                 <span className="![color:var(--text-muted)]">{formatDistance(x.distanceM)}</span>
               </button>
             ))}
@@ -317,7 +355,7 @@ export default function TrackingPage() {
 
         {device && panel === 'share' && <SharePanel device={device} onChange={next => setDevices(list => list?.map(d => (d.id === next.id ? next : d)) ?? list)} onClose={() => setPanel(null)} />}
         {device && panel === 'save' && (
-          <SaveRoutePanel device={device} day={day} range={shownRange} maxAccuracy={accuracy} onClose={() => setPanel(null)}
+          <SaveRoutePanel key={`${device.id}|${day}|${trip?.n ?? 'all'}`} device={device} day={day} range={shownRange} maxAccuracy={accuracy} onClose={() => setPanel(null)}
             trip={trip} trips={trip ? [] : trips}
             line={snap && matchStatus !== 'failed' && lines.some(l => l.matched) ? joinedLine(lines) : undefined}
             onSaved={where => { toast.success(t(where === 'planner' ? 'tracking.savedPlanner' : 'tracking.saved')); setPanel(null) }} />
@@ -380,8 +418,15 @@ function SharePanel({ device, onChange, onClose }: { device: TrackingDevice; onC
   const { t, locale } = useTranslation()
   const [hours, setHours] = useState(24)
   const [label, setLabel] = useState(device.share?.label ?? '')
-  const start = async () => onChange((await trackingApi.share(device.id, hours, label)).device)
-  const stop = async () => onChange((await trackingApi.stopShare(device.id)).device)
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  /** A link made, extended or ended — or a word that it was not (no signal, session gone). */
+  const run = async (fn: () => Promise<{ device: TrackingDevice }>) => {
+    setBusy(true)
+    try { onChange((await fn()).device) } catch { toast.error(t('tracking.error')) } finally { setBusy(false) }
+  }
+  const start = () => run(() => trackingApi.share(device.id, hours, label))
+  const stop = () => run(() => trackingApi.stopShare(device.id))
   return (
     <div className="rounded-xl p-3 space-y-2 ![border:1px_solid_var(--border-primary)]" data-testid="share-panel">
       <div className="flex items-center gap-2">
@@ -403,12 +448,12 @@ function SharePanel({ device, onChange, onClose }: { device: TrackingDevice; onC
           className="flex-1 px-2 py-1.5 rounded-lg text-sm ![background:var(--bg-card)] ![border:1px_solid_var(--border-primary)] ![color:var(--text-primary)]">
           {[2, 8, 24, 72, 168, 720].map(h => <option key={h} value={h}>{h < 48 ? t('tracking.hours', { n: h }) : t('tracking.days', { n: Math.round(h / 24) })}</option>)}
         </select>
-        <button type="button" onClick={() => void start()} className="px-3 py-1.5 rounded-lg text-sm font-medium ![background:var(--accent)] ![color:white]">
+        <button type="button" onClick={() => void start()} disabled={busy} className="px-3 py-1.5 rounded-lg text-sm font-medium ![background:var(--accent)] ![color:white]">
           {device.share ? t('tracking.extend') : t('tracking.createLink')}
         </button>
       </div>
       {device.share && (
-        <button type="button" onClick={() => void stop()} className="w-full px-3 py-1.5 rounded-lg text-sm ![background:rgba(239,68,68,0.1)] ![color:#dc2626]">
+        <button type="button" onClick={() => void stop()} disabled={busy} className="w-full px-3 py-1.5 rounded-lg text-sm ![background:rgba(239,68,68,0.1)] ![color:#dc2626]">
           {t('tracking.stopSharing')}
         </button>
       )}
@@ -462,20 +507,28 @@ function SaveRoutePanel({ device, day, range, maxAccuracy, line, onClose, onSave
   }, [tripId, day])
 
   const many = !!trips && trips.length > 1 && separate
+  /** The routes of this panel already saved (5.9.3): pressing Save again after a failure part way does not save them twice. */
+  const savedJobs = useRef(new Set<string>())
   const save = async () => {
     if (dest === 'trip' && !tripId) return
     setSaving(true)
+    // One route for each trip, from its own fixes; or one for what is shown, along the ways when it was drawn so.
+    const jobs = many
+      ? trips!.map(x => ({ from: x.from, to: x.to, name: `${name} · ${x.n}`, line: undefined }))
+      : [{ ...range, name, line: line && useLine ? line : undefined }]
+    const idOf = (job: { from: string; to: string }) => `${dest}|${dest === 'trip' ? `${tripId}|${dayId ?? ''}` : ''}|${job.from}|${job.to}`
     try {
-      // One route for each trip, from its own fixes; or one for what is shown, along the ways when it was drawn so.
-      const jobs = many
-        ? trips!.map(x => ({ from: x.from, to: x.to, name: `${name} · ${x.n}`, line: undefined }))
-        : [{ ...range, name, line: line && useLine ? line : undefined }]
       for (const job of jobs) {
+        if (savedJobs.current.has(idOf(job))) continue
         if (dest === 'planner') await trackingApi.saveToPlanner(device.id, { ...job, max_accuracy: maxAccuracy })
         else await trackingApi.saveRoute(device.id, { ...job, trip_id: tripId!, day_id: dayId, max_accuracy: maxAccuracy })
+        savedJobs.current.add(idOf(job))
       }
       onSaved(dest)
-    } catch { toast.error(t('tracking.error')) } finally { setSaving(false) }
+    } catch {
+      const done = jobs.filter(j => savedJobs.current.has(idOf(j))).length
+      toast.error(done > 0 ? t('tracking.savedPartly', { n: done, total: jobs.length }) : t('tracking.error'))
+    } finally { setSaving(false) }
   }
 
   const field = { background: 'var(--bg-card)', border: '1px solid var(--border-primary)', color: 'var(--text-primary)' }

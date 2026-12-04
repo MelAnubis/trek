@@ -46,37 +46,37 @@ export default function TrackingTab(): React.ReactElement {
     } catch { toast.error(t('tracking.error')) } finally { setBusy(false) }
   }
 
+  /** A change to a phone: said when it fails (no network, session gone) rather than lost without a word. */
+  const act = async (fn: () => Promise<unknown>): Promise<boolean> => {
+    try { await fn(); return true } catch { toast.error(t('tracking.error')); return false } finally { void load() }
+  }
+
   const regenerate = async (d: TrackingDevice) => {
     if (!window.confirm(t('tracking.regenerateConfirm', { name: d.name }))) return
-    const r = await trackingApi.regenerateToken(d.id)
-    setRevealed({ id: d.id, token: r.token })
-    await load()
+    await act(async () => { const r = await trackingApi.regenerateToken(d.id); setRevealed({ id: d.id, token: r.token }) })
   }
 
   const remove = async (d: TrackingDevice) => {
     if (!window.confirm(t('tracking.deleteConfirm', { name: d.name }))) return
-    await trackingApi.deleteDevice(d.id)
-    if (revealed?.id === d.id) setRevealed(null)
-    await load()
+    await act(async () => { await trackingApi.deleteDevice(d.id); if (revealed?.id === d.id) setRevealed(null) })
   }
 
-  const rename = async (d: TrackingDevice, name: string) => {
-    const v = name.trim()
-    if (!v || v === d.name) return
-    await trackingApi.updateDevice(d.id, { name: v })
-    await load()
+  const rename = async (d: TrackingDevice, input: HTMLInputElement) => {
+    const v = input.value.trim()
+    if (!v) { input.value = d.name; return }
+    if (v === d.name) return
+    // Not renamed: the field goes back to the name the phone still has.
+    if (!(await act(() => trackingApi.updateDevice(d.id, { name: v })))) input.value = d.name
   }
 
   const setAltitudeRef = async (d: TrackingDevice, v: string) => {
-    await trackingApi.updateDevice(d.id, { altitude_ref: v === 'ellipsoid' || v === 'msl' ? v : null })
-    await load()
+    await act(() => trackingApi.updateDevice(d.id, { altitude_ref: v === 'ellipsoid' || v === 'msl' ? v : null }))
   }
 
   const setRetention = async (d: TrackingDevice, v: string) => {
     const days = v === '' ? null : Number(v)
     if (days != null && !window.confirm(t('tracking.retentionConfirm', { days }))) return
-    await trackingApi.updateDevice(d.id, { retention_days: days })
-    await load()
+    await act(() => trackingApi.updateDevice(d.id, { retention_days: days }))
   }
 
   return (
@@ -116,7 +116,7 @@ export default function TrackingTab(): React.ReactElement {
             <div className="flex items-center gap-2 flex-wrap">
               <Smartphone className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
               <input defaultValue={d.name} aria-label={t('tracking.deviceName')} maxLength={60}
-                onBlur={e => void rename(d, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                onBlur={e => void rename(d, e.currentTarget)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
                 className="flex-1 min-w-[120px] bg-transparent text-sm font-semibold outline-none ![color:var(--text-primary)]" />
               <DeviceStatusChip device={d} />
               <BatteryBadge level={d.battery_level} state={d.battery_state} />
@@ -147,7 +147,8 @@ export default function TrackingTab(): React.ReactElement {
                 {t('tracking.keep')}
                 <select value={d.retention_days ?? ''} onChange={e => void setRetention(d, e.target.value)}
                   className="px-2 py-1 rounded-lg text-xs ![background:var(--bg-card)] ![border:1px_solid_var(--border-primary)] ![color:var(--text-primary)]">
-                  {RETENTION.map(r => <option key={String(r)} value={r ?? ''}>{r == null ? t('tracking.keepForever') : t('tracking.keepDays', { n: r })}</option>)}
+                  {(d.retention_days != null && !(RETENTION as readonly (number | null)[]).includes(d.retention_days) ? [...RETENTION, d.retention_days] : RETENTION)
+                    .map(r => <option key={String(r)} value={r ?? ''}>{r == null ? t('tracking.keepForever') : t('tracking.keepDays', { n: r })}</option>)}
                 </select>
               </label>
               <label className="flex items-center gap-1.5 text-xs ![color:var(--text-secondary)]" title={t('tracking.altitude.hint')}>

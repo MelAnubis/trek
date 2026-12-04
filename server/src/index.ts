@@ -76,6 +76,7 @@ const onListen = () => {
   scheduler.startVersionCheck();
   scheduler.startDemoReset();
   scheduler.startIdempotencyCleanup();
+  scheduler.startTrackingPrune();
   scheduler.startTrekPhotoCacheCleanup();
   scheduler.startAirTrailSync();
   scheduler.startPhotoMetadataBackfill();

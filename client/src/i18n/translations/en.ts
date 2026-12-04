@@ -2443,6 +2443,8 @@ const en: Record<string, string | { name: string; category: string }[]> = {
   'tracking.status.sleeping': 'Asleep',
   'tracking.status.waiting': 'Waiting for the first point',
   'tracking.status.silent': 'No signal',
+  'tracking.status.moving': 'Moving',
+  'tracking.savedPartly': 'Saved {n} of {total}; press Save again for the rest',
   'tracking.motion.driving': 'Driving',
   'tracking.motion.automotive': 'Driving',
   'tracking.motion.cycling': 'Cycling',
