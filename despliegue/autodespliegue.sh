@@ -33,6 +33,14 @@ LOG="$ESTADO/autodespliegue.log"
 mkdir -p "$ESTADO"
 
 log()   { printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG"; }
+# Aviso de un bloqueo (cambios sin commit, rama separada) solo la primera vez para cada commit
+# pendiente; las vueltas siguientes salen sin decir nada hasta que cambie el commit o el motivo.
+bloqueo() {
+  local clave="$NUEVO $1"
+  [[ "$(cat "$ESTADO/bloqueado" 2>/dev/null)" == "$clave" ]] && exit 1
+  echo "$clave" > "$ESTADO/bloqueado"
+  aviso "$2"; exit 1
+}
 aviso() {
   log "$*"
   [[ -n "${TREK_AVISO_URL:-}" ]] && curl -fsS -m 10 -H "Title: Trek ($NOMBRE)" -d "$*" "$TREK_AVISO_URL" >/dev/null 2>&1 || true
@@ -64,11 +72,12 @@ if [[ "$ANTES" != "$NUEVO" ]]; then
   edad=$(( $(date +%s) - $(git log -1 --format=%ct "$NUEVO") ))
   if (( edad < ESPERA_MIN * 60 )) && [[ $FORZAR -eq 0 ]]; then exit 0; fi
   if ! git diff --quiet HEAD; then
-    aviso "Hay cambios sin commit en $DIR: no despliego ${NUEVO:0:7} (git status para verlos)"; exit 1
+    bloqueo sin-commit "Hay cambios sin commit en $DIR: no despliego ${NUEVO:0:7} (git status para verlos)"
   fi
   if ! git merge --quiet --ff-only "origin/$RAMA"; then
-    aviso "La rama local se ha separado de origin/$RAMA: no despliego (arréglalo a mano)"; exit 1
+    bloqueo separada "La rama local se ha separado de origin/$RAMA: no despliego ${NUEVO:0:7} (arréglalo a mano)"
   fi
+  rm -f "$ESTADO/bloqueado"
 fi
 
 CAMBIOS=$(git diff --name-only "$ANTES" HEAD)
