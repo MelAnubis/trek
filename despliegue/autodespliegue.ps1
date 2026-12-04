@@ -51,6 +51,14 @@ function Aviso([string]$m) {
     try { Invoke-RestMethod -Method Post -Uri $AvisoUrl -Headers @{ Title = "Trek ($Nombre)" } -Body ([Text.Encoding]::UTF8.GetBytes($m)) -TimeoutSec 10 | Out-Null } catch { }
   }
 }
+# Aviso de un bloqueo (cambios sin commit, rama separada) solo la primera vez para cada commit
+# pendiente; las vueltas siguientes salen sin decir nada hasta que cambie el commit o el motivo.
+function Bloqueo([string]$motivo, [string]$m) {
+  $clave = "$Nuevo $motivo"
+  $previa = if (Test-Path "$Estado\bloqueado") { (Get-Content "$Estado\bloqueado" -Raw).Trim() } else { '' }
+  if ($previa -ne $clave) { Set-Content "$Estado\bloqueado" $clave -Encoding ASCII; Aviso $m }
+  exit 1
+}
 # Comando externo con su salida al log (via cmd para que stderr no se convierta en errores de PowerShell)
 function Run([string]$cmd) {
   cmd /c "$cmd >> `"$Log`" 2>&1"
@@ -85,9 +93,10 @@ try {
     $edad = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - [long](git log -1 --format=%ct $Nuevo)
     if ($edad -lt $EsperaMin * 60 -and -not $Forzar) { exit 0 }
     git diff --quiet HEAD
-    if ($LASTEXITCODE -ne 0) { Aviso "Hay cambios sin commit en ${Proyecto}: no despliego $($Nuevo.Substring(0,7)) (git status para verlos)"; exit 1 }
+    if ($LASTEXITCODE -ne 0) { Bloqueo 'sin-commit' "Hay cambios sin commit en ${Proyecto}: no despliego $($Nuevo.Substring(0,7)) (git status para verlos)" }
     git merge --quiet --ff-only "origin/$Rama" 2>$null
-    if ($LASTEXITCODE -ne 0) { Aviso "La rama local se ha separado de origin/${Rama}: no despliego (arreglalo a mano)"; exit 1 }
+    if ($LASTEXITCODE -ne 0) { Bloqueo 'separada' "La rama local se ha separado de origin/${Rama}: no despliego $($Nuevo.Substring(0,7)) (arreglalo a mano)" }
+    Remove-Item "$Estado\bloqueado" -ErrorAction SilentlyContinue
   }
 
   $script:Cambios = @(git diff --name-only $Antes HEAD)

@@ -13,7 +13,7 @@ Cada máquina comprueba cada 5 minutos si `origin/main` tiene commits nuevos. Si
 
 1. Si no hay commits nuevos, nada (ni siquiera escribe en el log).
 2. Si el último commit tiene menos de 2 minutos, espera a la siguiente vuelta: así una tanda de `push` seguidos se despliega de una vez.
-3. Si hay **cambios sin commit** en la carpeta, o la rama local **se ha separado** de `origin/main`, no toca nada y avisa.
+3. Si hay **cambios sin commit** en la carpeta, o la rama local **se ha separado** de `origin/main`, no toca nada y avisa (una sola vez por cada commit pendiente, no en cada vuelta).
 4. Si solo cambió documentación (`*.md`, `docs/`, `wiki/`), la app Android (`mobile/`) o estos scripts: actualiza el código sin reconstruir.
 5. Si no, reconstruye `trek`. Si cambió `docker-compose.yml`, aplica el compose a los servicios que ya estaban en marcha (no arranca Valhalla si no lo usas). Reinicia nginx si cambió su configuración o si Trek cambió de IP.
 6. Espera hasta 5 minutos a que Trek esté **sano** (healthcheck).
