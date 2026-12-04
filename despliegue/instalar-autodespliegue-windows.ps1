@@ -19,7 +19,7 @@
 #>
 [CmdletBinding()]
 param(
-  [string]$Proyecto = (Split-Path -Parent $PSScriptRoot),
+  [string]$Proyecto = '',          # por defecto, la carpeta que contiene despliegue\
   [string]$Rama = 'main',
   [string]$AvisoUrl = '',
   [int]$CadaMin = 5,
@@ -27,6 +27,11 @@ param(
   [switch]$Desinstalar
 )
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 deja $PSScriptRoot vacio en los valores por defecto de param(): se calcula aqui
+if (-not $Proyecto) {
+  $aqui = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
+  $Proyecto = Split-Path -Parent $aqui
+}
 $Tarea = 'Trek autodespliegue'
 
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
