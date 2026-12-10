@@ -4451,6 +4451,18 @@ const en: Record<string, string | { name: string; category: string }[]> = {
   'notifications.journeyComment.title': "New comment on “{journey}”",
   'notifications.journeyComment.text': "{author} commented on “{journey}”.",
   'notifications.journeyComment.open': "Open the journey",
+  // Journey: entries drafted from gallery photos
+  'journey.drafts.fromPhotos': "Draft entries from photos",
+  'journey.drafts.created': "{count} drafts created from your photos",
+  'journey.drafts.created.one': "1 draft created from your photos",
+  'journey.drafts.none': "No dated gallery photos are waiting for an entry",
+  'journey.drafts.skippedUndated': "{count} photos without a date stayed in the gallery",
+  'journey.drafts.skippedUndated.one': "1 photo without a date stayed in the gallery",
+  'journey.drafts.failed': "The drafts could not be created",
+  'journey.drafts.badge': "Drafted from your photos: hidden from the public link until you keep it.",
+  'journey.drafts.keep': "Keep",
+  'journey.drafts.discard': "Discard",
+  'journey.drafts.short': "Draft",
 }
 
 export default en

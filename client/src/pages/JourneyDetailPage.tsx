@@ -132,13 +132,15 @@ function photoUrl(p: { photo_id: number }, size: 'thumbnail' | 'original' = 'thu
 // "..." menu for the journey header — a portal-based dropdown (not clipped by
 // any ancestor's overflow:hidden) so both entry points, Settings and Delete
 // journey, are always reachable in one click.
-function JourneyMoreMenu({ triggerClassName, triggerStyle, iconSize = 14, ariaLabel, onOpenSettings, onDelete }: {
+function JourneyMoreMenu({ triggerClassName, triggerStyle, iconSize = 14, ariaLabel, onOpenSettings, onDelete, onDraftFromPhotos }: {
   triggerClassName: string
   triggerStyle?: React.CSSProperties
   iconSize?: number
   ariaLabel: string
   onOpenSettings: () => void
   onDelete: () => void
+  /** Drafts entries from the gallery photos not in any entry yet. */
+  onDraftFromPhotos?: () => void
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -175,6 +177,15 @@ function JourneyMoreMenu({ triggerClassName, triggerStyle, iconSize = 14, ariaLa
             >
               <SettingsIcon size={14} /> {t('journey.settings.title')}
             </button>
+            {onDraftFromPhotos && (
+              <button
+                role="menuitem"
+                onClick={() => { setOpen(false); onDraftFromPhotos() }}
+                className="w-full text-left px-3 py-2 text-[13px] text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-700 flex items-center gap-2"
+              >
+                <ImagePlus size={14} /> {t('journey.drafts.fromPhotos')}
+              </button>
+            )}
             <button
               role="menuitem"
               onClick={() => { setOpen(false); onDelete() }}
@@ -223,6 +234,26 @@ export default function JourneyDetailPage() {
   const [showAddTrip, setShowAddTrip] = useState(false)
   const [unlinkTrip, setUnlinkTrip] = useState<{ trip_id: number; title: string } | null>(null)
   const [showSettings, setShowSettings] = useState(false)
+  const [drafting, setDrafting] = useState(false)
+  // One draft entry per day and place from the gallery photos no entry holds yet.
+  const draftFromPhotos = async () => {
+    if (!current || drafting) return
+    setDrafting(true)
+    try {
+      const r = await journeyApi.draftEntriesFromPhotos(current.id, locale)
+      if (r.created) {
+        toast.success(t('journey.drafts.created', { count: r.created }))
+        await loadJourney(current.id)
+      } else {
+        toast.info(t('journey.drafts.none'))
+      }
+      if (r.skipped_undated) toast.info(t('journey.drafts.skippedUndated', { count: r.skipped_undated }))
+    } catch {
+      toast.error(t('journey.drafts.failed'))
+    } finally {
+      setDrafting(false)
+    }
+  }
   const [showDeleteJourneyConfirm, setShowDeleteJourneyConfirm] = useState(false)
   const [hideSkeletons, setHideSkeletons] = useState(false)
   const [gpxTracks, setGpxTracks] = useState<PdfGpxTrack[]>([])
@@ -656,6 +687,7 @@ export default function JourneyDetailPage() {
               }}
               onOpenSettings={() => setShowSettings(true)}
               onDelete={() => setShowDeleteJourneyConfirm(true)}
+              onDraftFromPhotos={draftFromPhotos}
             />
           ) : (
             <div className="w-10 h-10 flex-shrink-0" aria-hidden />
@@ -799,6 +831,7 @@ export default function JourneyDetailPage() {
                         triggerClassName="w-[34px] h-[34px] rounded-lg bg-white/15 backdrop-blur flex items-center justify-center hover:bg-white/25"
                         onOpenSettings={() => setShowSettings(true)}
                         onDelete={() => setShowDeleteJourneyConfirm(true)}
+                        onDraftFromPhotos={draftFromPhotos}
                       />
                     )}
                   </div>
@@ -1009,6 +1042,14 @@ export default function JourneyDetailPage() {
                                 {entry.type === 'skeleton' ? (
                                   <SkeletonCard entry={entry} onClick={canEditEntries ? () => setEditingEntry(entry) : undefined} />
                                 ) : (
+                                  <>
+                                  {!!entry.is_draft && (
+                                    <DraftBar
+                                      canEdit={canEditEntries}
+                                      onKeep={() => updateEntry(entry.id, { is_draft: false }).catch(() => toast.error(t('journey.drafts.failed')))}
+                                      onDiscard={() => setDeleteTarget(entry)}
+                                    />
+                                  )}
                                   <EntryCard
                                     entry={entry}
                                     readOnly={!canEditEntries}
@@ -1016,6 +1057,7 @@ export default function JourneyDetailPage() {
                                     onDelete={() => setDeleteTarget(entry)}
                                     onPhotoClick={(photos, idx) => setLightbox({ photos: photos.map(p => ({ id: p.id, src: photoUrl(p, 'original'), caption: p.caption, provider: p.provider, asset_id: p.asset_id, owner_id: p.owner_id })), index: idx })}
                                   />
+                                  </>
                                 )}
                               </div>
                             </div>
@@ -1677,6 +1719,23 @@ function VerdictSection({ pros, cons }: { pros: string[]; cons: string[] }) {
 }
 
 // ── Entry Card ────────────────────────────────────────────────────────────
+
+/** Above an entry drafted from photos: it is not public until kept. */
+function DraftBar({ canEdit, onKeep, onDiscard }: { canEdit: boolean; onKeep: () => void; onDiscard: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex items-center gap-2 mb-2 px-3 py-2 rounded-xl border border-dashed border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15 text-[12px] text-amber-800 dark:text-amber-200" data-testid="draft-bar">
+      <Sparkles size={13} className="flex-shrink-0" />
+      <span className="flex-1">{t('journey.drafts.badge')}</span>
+      {canEdit && (
+        <>
+          <button type="button" onClick={onKeep} className="px-2.5 py-1 rounded-md bg-amber-600 text-white text-[11px] font-semibold hover:bg-amber-700">{t('journey.drafts.keep')}</button>
+          <button type="button" onClick={onDiscard} className="px-2 py-1 rounded-md text-[11px] font-medium hover:underline">{t('journey.drafts.discard')}</button>
+        </>
+      )}
+    </div>
+  )
+}
 
 function EntryCard({ entry, readOnly, onEdit, onDelete, onPhotoClick }: {
   entry: JourneyEntry

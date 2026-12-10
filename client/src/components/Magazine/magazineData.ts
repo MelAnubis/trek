@@ -40,7 +40,7 @@ interface JourneyFull {
 
 export async function loadJourneyFeature(id: number, opts: { tileUrl?: string; author?: string | null } = {}): Promise<MagazineJourney> {
   const j = (await journeyApi.get(id)) as JourneyFull
-  const entries: AutoEntry[] = (j.entries || []).filter(e => e.type !== 'skeleton').map(e => ({
+  const entries: AutoEntry[] = (j.entries || []).filter(e => e.type !== 'skeleton' && !(e as { is_draft?: number }).is_draft).map(e => ({
     id: e.id,
     title: e.title ?? null,
     story: markdownToPlainText(e.story),

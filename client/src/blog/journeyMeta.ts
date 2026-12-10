@@ -21,7 +21,7 @@ const key = (id: number) => `trek_blog_journey_${id}`
 function fromServer(j: any): JourneyMeta {
   return {
     id: j.id, title: j.title, subtitle: j.subtitle ?? null, cover_image: j.cover_image ?? null, my_role: j.my_role ?? null,
-    entries: (j.entries || []).filter((e: any) => e.type !== 'skeleton' || e.title).map((e: any) => ({
+    entries: (j.entries || []).filter((e: any) => !e.is_draft && (e.type !== 'skeleton' || e.title)).map((e: any) => ({
       id: e.id, title: e.title ?? null, entry_date: e.entry_date, location_name: e.location_name ?? null, type: e.type,
       story: e.story ? String(e.story).slice(0, 2000) : null,
       photo_id: e.photos?.[0]?.photo_id ?? null,

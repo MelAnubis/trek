@@ -278,7 +278,7 @@ export async function downloadJourneyBookPDF(
   tileUrlTemplate: string = DEFAULT_TILE_URL,
   expenses: PdfExpenseTotal[] = [],
 ) {
-  const entries = (journey.entries || []).filter(e => e.type !== 'skeleton' && e.type !== 'gallery')
+  const entries = (journey.entries || []).filter(e => e.type !== 'skeleton' && e.type !== 'gallery' && !(e as { is_draft?: number }).is_draft)
   const allPhotos = entries.flatMap(e => e.photos || [])
   const coverUrl = journey.cover_image ? abs(`/uploads/${journey.cover_image}`) : (allPhotos[0] ? pSrc(allPhotos[0]) : '')
 

@@ -146,7 +146,7 @@ function thinBurstPhotos(points: GeoPoint[]): GeoPoint[] {
 
 /** ≥1.1s between Nominatim calls — same throttle atlasService.ts's own reverse-geocoding uses. */
 let lastNominatimCall = 0;
-async function throttleNominatim(): Promise<void> {
+export async function throttleNominatim(): Promise<void> {
   const elapsed = Date.now() - lastNominatimCall;
   if (elapsed < 1100) await new Promise(r => setTimeout(r, 1100 - elapsed));
   lastNominatimCall = Date.now();

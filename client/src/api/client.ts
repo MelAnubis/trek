@@ -504,6 +504,8 @@ export const journeyApi = {
   createShareLink: (id: number, perms: JourneyShareSettings) => apiClient.post(`/journeys/${id}/share-link`, perms).then(r => r.data),
   deleteShareLink: (id: number) => apiClient.delete(`/journeys/${id}/share-link`).then(r => r.data),
   getPublicJourney: (token: string) => apiClient.get(`/public/journey/${token}`).then(r => r.data),
+  draftEntriesFromPhotos: (id: number, lang: string) =>
+    apiClient.post(`/journeys/${id}/entries/drafts-from-photos`, { lang }).then(r => r.data as { created: number; photos: number; skipped_undated: number; truncated: boolean }),
   unlockPublicJourney: (token: string, password: string) => apiClient.post(`/public/journey/${token}/unlock`, { password }).then(r => r.data),
   addPublicComment: (token: string, data: { entry_id?: number | null; name: string; body: string; website?: string }) =>
     apiClient.post(`/public/journey/${token}/comments`, data).then(r => r.data as { comment: JourneyComment | null }),

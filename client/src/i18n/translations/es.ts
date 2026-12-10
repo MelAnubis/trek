@@ -4400,6 +4400,18 @@ const es: Record<string, string | { name: string; category: string }[]> = {
   'notifications.journeyComment.title': "Nuevo comentario en «{journey}»",
   'notifications.journeyComment.text': "{author} ha comentado en «{journey}».",
   'notifications.journeyComment.open': "Ver el viaje",
+  // Journey: entries drafted from gallery photos
+  'journey.drafts.fromPhotos': "Borradores desde fotos",
+  'journey.drafts.created': "{count} borradores creados desde tus fotos",
+  'journey.drafts.created.one': "1 borrador creado desde tus fotos",
+  'journey.drafts.none': "No hay fotos de la galería sin entrada que tengan fecha",
+  'journey.drafts.skippedUndated': "{count} fotos sin fecha se han quedado en la galería",
+  'journey.drafts.skippedUndated.one': "1 foto sin fecha se ha quedado en la galería",
+  'journey.drafts.failed': "No se pudieron crear los borradores",
+  'journey.drafts.badge': "Borrador creado desde tus fotos: no se ve en el enlace público hasta que lo conserves.",
+  'journey.drafts.keep': "Conservar",
+  'journey.drafts.discard': "Descartar",
+  'journey.drafts.short': "Borrador",
 }
 
 export default es

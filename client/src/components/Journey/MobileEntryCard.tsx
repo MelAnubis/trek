@@ -1,6 +1,7 @@
 import { MapPin, Camera, Smile, Laugh, Meh, Frown, Sun, CloudSun, Cloud, CloudRain, CloudLightning, Snowflake } from 'lucide-react'
 import { formatLocationName } from '../../utils/formatters'
 import type { JourneyEntry, JourneyPhoto } from '../../store/journeyStore'
+import { useTranslation } from '../../i18n'
 
 const MOOD_ICONS: Record<string, typeof Smile> = {
   amazing: Laugh,
@@ -46,6 +47,7 @@ interface Props {
 }
 
 export default function MobileEntryCard({ entry, dayLabel, dayColor, isActive, onClick, publicPhotoUrl }: Props) {
+  const { t } = useTranslation()
   const hasLocation = !!(entry.location_lat && entry.location_lng)
   const hasPhotos = entry.photos && entry.photos.length > 0
   const firstPhoto = hasPhotos ? entry.photos![0] : null
@@ -128,6 +130,9 @@ export default function MobileEntryCard({ entry, dayLabel, dayColor, isActive, o
 
           {/* Title */}
           <h4 className="text-[13px] font-semibold text-zinc-900 dark:text-white leading-tight truncate">
+            {!!(entry as { is_draft?: number }).is_draft && (
+              <span className="inline-block mr-1.5 px-1.5 py-px rounded bg-amber-100 dark:bg-amber-900/30 text-[9px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300 align-middle">{t('journey.drafts.short')}</span>
+            )}
             {entry.title || (entry.type === 'skeleton' ? 'Add your story…' : 'Untitled')}
           </h4>
 

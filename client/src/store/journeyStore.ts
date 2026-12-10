@@ -41,6 +41,8 @@ export interface JourneyEntry {
   pros_cons?: { pros: string[]; cons: string[] } | null
   visibility: string
   sort_order: number
+  /** 1 while it is a draft made from gallery photos: not public until kept. */
+  is_draft?: number
   photos: JourneyPhoto[]
   created_at: number
   updated_at: number

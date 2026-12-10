@@ -660,6 +660,8 @@ export function createEntry(journeyId: number, userId: number, data: {
   tags?: string[];
   pros_cons?: { pros: string[]; cons: string[] };
   visibility?: string;
+  /** Drafted from gallery photos: not public until the author keeps it. */
+  is_draft?: boolean;
   /** Position within its day. Omitted: after the day's last entry. */
   sort_order?: number;
 }, sid?: string): JourneyEntry | null {
@@ -674,8 +676,8 @@ export function createEntry(journeyId: number, userId: number, data: {
     ? JSON.stringify(data.pros_cons) : null;
 
   const res = db.prepare(`
-    INSERT INTO journey_entries (journey_id, author_id, type, title, story, entry_date, entry_time, location_name, location_lat, location_lng, mood, weather, tags, pros_cons, visibility, sort_order, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO journey_entries (journey_id, author_id, type, title, story, entry_date, entry_time, location_name, location_lat, location_lng, mood, weather, tags, pros_cons, visibility, sort_order, created_at, updated_at, is_draft)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     journeyId, userId,
     data.type || 'entry',
@@ -694,13 +696,19 @@ export function createEntry(journeyId: number, userId: number, data: {
     // The MCP create_journey_entry tool takes a sort_order; it used to be
     // dropped here, so every entry it created landed last regardless.
     Number.isInteger(data.sort_order) && (data.sort_order as number) >= 0 ? data.sort_order : (maxOrder?.m ?? -1) + 1,
-    now, now
+    now, now,
+    data.is_draft ? 1 : 0,
   );
 
   const created = db.prepare('SELECT * FROM journey_entries WHERE id = ?').get(Number(res.lastInsertRowid)) as JourneyEntry;
   broadcastJourneyEvent(journeyId, 'journey:entry:created', { entry: created }, sid);
   return created;
 }
+
+const UPDATABLE_ENTRY_FIELDS = new Set([
+  'type', 'title', 'story', 'entry_date', 'entry_time', 'location_name', 'location_lat', 'location_lng',
+  'mood', 'weather', 'tags', 'pros_cons', 'visibility', 'sort_order', 'is_draft',
+]);
 
 export function updateEntry(entryId: number, userId: number, data: Partial<{
   type: string;
@@ -717,6 +725,7 @@ export function updateEntry(entryId: number, userId: number, data: Partial<{
   pros_cons: { pros: string[]; cons: string[] };
   visibility: string;
   sort_order: number;
+  is_draft: boolean;
 }>, sid?: string): JourneyEntry | null {
   const entry = db.prepare('SELECT * FROM journey_entries WHERE id = ?').get(entryId) as JourneyEntry | undefined;
   if (!entry) return null;
@@ -725,7 +734,10 @@ export function updateEntry(entryId: number, userId: number, data: Partial<{
   const fields: string[] = [];
   const values: unknown[] = [];
 
-  for (const [key, val] of Object.entries(data)) {
+  for (const [key, rawVal] of Object.entries(data)) {
+    // The keys become column names: only these, never whatever the body holds.
+    if (!UPDATABLE_ENTRY_FIELDS.has(key)) continue;
+    const val = key === 'is_draft' ? (rawVal ? 1 : 0) : rawVal;
     if (val === undefined) continue;
     if (key === 'tags') {
       fields.push('tags = ?');

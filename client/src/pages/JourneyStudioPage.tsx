@@ -182,7 +182,7 @@ export default function JourneyStudioPage() {
   // a coordinate format can tell whether the point itself moved.
   const bindingSource: BindingSource | null = useMemo(() => {
     if (!current) return null
-    const entries = (current.entries || []).filter(e => e.type !== 'skeleton')
+    const entries = (current.entries || []).filter(e => e.type !== 'skeleton' && !e.is_draft)
     return {
       title: current.title,
       subtitle: current.subtitle || null,
@@ -206,7 +206,7 @@ export default function JourneyStudioPage() {
   // own comment on why this fork bakes a snapshot instead of a live map).
   const generateMapImage = async (): Promise<string | null> => {
     if (!current) return null
-    const entries = (current.entries || []).filter(e => e.type !== 'skeleton')
+    const entries = (current.entries || []).filter(e => e.type !== 'skeleton' && !e.is_draft)
     return buildRouteMapImage(entries, gpxTracks, mapTileUrl || DEFAULT_TILE_URL).catch(() => null)
   }
 
@@ -235,7 +235,7 @@ export default function JourneyStudioPage() {
 
   const autoInput: AutoInput | null = useMemo(() => {
     if (!current || !doc || isMagazine) return null
-    const entries = (current.entries || []).filter(e => e.type !== 'skeleton')
+    const entries = (current.entries || []).filter(e => e.type !== 'skeleton' && !e.is_draft)
     const allPhotos = entries.flatMap(e => e.photos || [])
     const withContent = entries.filter(e => (e.photos?.length || 0) > 0 || !!e.story?.trim())
     const days = new Set(withContent.map(e => e.entry_date).filter(Boolean)).size

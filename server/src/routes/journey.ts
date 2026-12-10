@@ -17,6 +17,7 @@ import { uploadToImmich } from '../services/memories/immichService';
 import { imageFileFilter, verifyImageUploads, removeUploadedFiles } from '../utils/imageUpload';
 import { resolveAndStoreTakenAt, resolveAndStoreGps } from '../services/memories/photoResolverService';
 import { draftEntryStory } from '../services/journeyEntryDraftService';
+import { draftEntriesFromPhotos } from '../services/journeyPhotoDraftService';
 import { suggestAndApplyCover } from '../services/journeyCoverSuggestService';
 import { suggestJourneyTitle } from '../services/journeyTitleSuggestService';
 
@@ -366,6 +367,15 @@ router.get('/:id/entries', authenticate, (req: Request, res: Response) => {
   const entries = svc.listEntries(Number(req.params.id), authReq.user.id);
   if (!entries) return res.status(404).json({ error: 'Journey not found' });
   res.json({ entries });
+});
+
+// Draft entries from the gallery photos not yet in any entry: one per day and place.
+router.post('/:id/entries/drafts-from-photos', authenticate, async (req: Request, res: Response) => {
+  const authReq = req as AuthRequest;
+  const lang = typeof req.body?.lang === 'string' ? req.body.lang.slice(0, 10) : 'en';
+  const result = await draftEntriesFromPhotos(Number(req.params.id), authReq.user.id, lang);
+  if (!result) return res.status(404).json({ error: 'Journey not found' });
+  res.status(result.created ? 201 : 200).json(result);
 });
 
 router.post('/:id/entries', authenticate, (req: Request, res: Response) => {

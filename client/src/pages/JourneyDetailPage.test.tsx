@@ -1880,6 +1880,29 @@ describe('JourneyDetailPage', () => {
     });
   });
 
+  // ── Draft entries from photos ─────────────────────────────────────────
+  describe('FE-PAGE-JOURNEYDETAIL-DRAFT-01: draft entries show a keep/discard bar', () => {
+    it('keeps a draft by clearing is_draft', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      let patched: Record<string, unknown> | null = null;
+      server.use(
+        http.patch('/api/journeys/entries/11', async ({ request }) => {
+          patched = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json({ ...mockJourneyDetail.entries[1], is_draft: 0 });
+        }),
+      );
+      setupDefaultHandlers({
+        entries: mockJourneyDetail.entries.map(e => (e.id === 11 ? { ...e, is_draft: 1 } : e)),
+      });
+
+      await renderAndWait();
+
+      const keep = await screen.findByRole('button', { name: /keep/i });
+      await user.click(keep);
+      await waitFor(() => expect(patched).toEqual(expect.objectContaining({ is_draft: false })));
+    });
+  });
+
   // ── Entry actions (084-085) ────────────────────────────────────────────
 
   // ── FE-PAGE-JOURNEYDETAIL-084 ──────────────────────────────────────────
