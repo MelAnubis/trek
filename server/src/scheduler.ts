@@ -3,6 +3,7 @@ import archiver from 'archiver';
 import path from 'node:path';
 import fs from 'node:fs';
 import { logInfo, logError } from './services/auditLog';
+import { chmodIfSupported, ensureOwnerOnlyDir, OWNER_ONLY_FILE_MODE } from './utils/ownerOnly';
 
 const dataDir = path.join(__dirname, '../data');
 const backupsDir = path.join(dataDir, 'backups');
@@ -59,7 +60,7 @@ function saveSettings(settings: BackupSettings): void {
 }
 
 async function runBackup(): Promise<void> {
-  if (!fs.existsSync(backupsDir)) fs.mkdirSync(backupsDir, { recursive: true });
+  ensureOwnerOnlyDir(backupsDir);
 
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   const filename = `auto-backup-${timestamp}.zip`;
@@ -70,7 +71,7 @@ async function runBackup(): Promise<void> {
     try { const { db } = require('./db/database'); db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (e) {}
 
     await new Promise<void>((resolve, reject) => {
-      const output = fs.createWriteStream(outputPath);
+      const output = fs.createWriteStream(outputPath, { mode: OWNER_ONLY_FILE_MODE });
       const archive = archiver('zip', { zlib: { level: 9 } });
       output.on('close', resolve);
       archive.on('error', reject);
@@ -80,6 +81,7 @@ async function runBackup(): Promise<void> {
       if (fs.existsSync(uploadsDir)) archive.directory(uploadsDir, 'uploads');
       archive.finalize();
     });
+    chmodIfSupported(outputPath, OWNER_ONLY_FILE_MODE);
     logInfo(`Auto-Backup created: ${filename}`);
   } catch (err: unknown) {
     logError(`Auto-Backup: ${err instanceof Error ? err.message : err}`);

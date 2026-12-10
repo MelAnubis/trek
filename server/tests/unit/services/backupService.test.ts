@@ -19,6 +19,7 @@ const fsMock = vi.hoisted(() => ({
   rmSync: vi.fn(),
   copyFileSync: vi.fn(),
   cpSync: vi.fn(),
+  chmodSync: vi.fn(),
 }));
 
 const archiverInstanceMock = vi.hoisted(() => ({
@@ -337,6 +338,9 @@ describe('BACKUP-036 createBackup', () => {
     expect(archiverMock).toHaveBeenCalledWith('zip', { zlib: { level: 9 } });
     expect(archiverInstanceMock.pipe).toHaveBeenCalled();
     expect(archiverInstanceMock.finalize).toHaveBeenCalled();
+    // The archive holds the whole database: owner-only (0600) from creation.
+    expect(fsMock.createWriteStream).toHaveBeenCalledWith(expect.stringMatching(/backup-.*\.zip$/), { mode: 0o600 });
+    expect(fsMock.chmodSync).toHaveBeenCalledWith(expect.stringMatching(/backup-.*\.zip$/), 0o600);
   });
 
   it('BACKUP-036b — WAL checkpoint error is swallowed (non-critical)', async () => {

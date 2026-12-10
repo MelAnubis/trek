@@ -2,6 +2,7 @@ import 'dotenv/config';
 import path from 'node:path';
 import fs from 'node:fs';
 import { createApp } from './app';
+import { ensureOwnerOnlyDir, hardenBackupsDir } from './utils/ownerOnly';
 
 // Create upload and data directories on startup
 const uploadsDir = path.join(__dirname, '../uploads');
@@ -12,9 +13,13 @@ const avatarsDir = path.join(uploadsDir, 'avatars');
 const backupsDir = path.join(__dirname, '../data/backups');
 const tmpDir = path.join(__dirname, '../data/tmp');
 
-[uploadsDir, photosDir, filesDir, coversDir, avatarsDir, backupsDir, tmpDir].forEach(dir => {
+[uploadsDir, photosDir, filesDir, coversDir, avatarsDir].forEach(dir => {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 });
+// Backups and the restore upload area hold full copies of the database:
+// owner-only, including archives earlier releases wrote world-readable.
+hardenBackupsDir(backupsDir);
+ensureOwnerOnlyDir(tmpDir);
 
 const app = createApp();
 

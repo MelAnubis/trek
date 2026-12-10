@@ -6,6 +6,7 @@ import Database from 'better-sqlite3';
 import { db, closeDb, reinitialize } from '../db/database';
 import * as scheduler from '../scheduler';
 import { invalidatePermissionsCache } from './permissions';
+import { chmodIfSupported, ensureOwnerOnlyDir, OWNER_ONLY_FILE_MODE } from '../utils/ownerOnly';
 
 // ---------------------------------------------------------------------------
 // Paths
@@ -21,8 +22,9 @@ export const MAX_BACKUP_UPLOAD_SIZE = 500 * 1024 * 1024; // 500 MB
 // Helpers
 // ---------------------------------------------------------------------------
 
+/** Backups contain the whole database, so their folder is owner-only (0700). */
 export function ensureBackupsDir(): void {
-  if (!fs.existsSync(backupsDir)) fs.mkdirSync(backupsDir, { recursive: true });
+  ensureOwnerOnlyDir(backupsDir);
 }
 
 export function formatSize(bytes: number): string {
@@ -139,7 +141,8 @@ export async function createBackup(): Promise<BackupInfo> {
     try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (e) {}
 
     await new Promise<void>((resolve, reject) => {
-      const output = fs.createWriteStream(outputPath);
+      // Owner-only from the first byte, not chmod'ed after the fact.
+      const output = fs.createWriteStream(outputPath, { mode: OWNER_ONLY_FILE_MODE });
       const archive = archiver('zip', { zlib: { level: 9 } });
 
       output.on('close', resolve);
@@ -159,6 +162,7 @@ export async function createBackup(): Promise<BackupInfo> {
       archive.finalize();
     });
 
+    chmodIfSupported(outputPath, OWNER_ONLY_FILE_MODE);
     const stat = fs.statSync(outputPath);
     return {
       filename,
@@ -186,6 +190,9 @@ export interface RestoreResult {
 export async function restoreFromZip(zipPath: string): Promise<RestoreResult> {
   const extractDir = path.join(dataDir, `restore-${Date.now()}`);
   try {
+    // The staging folder holds a full copy of a database while it is
+    // checked: nobody but the server may read it.
+    ensureOwnerOnlyDir(extractDir);
     await fs.createReadStream(zipPath)
       .pipe(unzipper.Extract({ path: extractDir }))
       .promise();
@@ -232,6 +239,7 @@ export async function restoreFromZip(zipPath: string): Promise<RestoreResult> {
         try { fs.unlinkSync(dbDest + ext); } catch (e) {}
       }
       fs.copyFileSync(extractedDb, dbDest);
+      chmodIfSupported(dbDest, OWNER_ONLY_FILE_MODE);
 
       const extractedUploads = path.join(extractDir, 'uploads');
       if (fs.existsSync(extractedUploads)) {
@@ -300,6 +308,9 @@ export function deleteBackup(filename: string): void {
 // Upload config (multer dest)
 // ---------------------------------------------------------------------------
 
+/** Where an uploaded backup waits for its restore: an owner-only folder. */
 export function getUploadTmpDir(): string {
-  return path.join(dataDir, 'tmp/');
+  const dir = path.join(dataDir, 'tmp/');
+  ensureOwnerOnlyDir(dir);
+  return dir;
 }

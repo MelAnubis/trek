@@ -4,6 +4,7 @@ import fs from 'fs';
 import { authenticate, adminOnly } from '../middleware/auth';
 import { AuthRequest } from '../types';
 import { writeAudit, getClientIp } from '../services/auditLog';
+import { chmodIfSupported, OWNER_ONLY_FILE_MODE } from '../utils/ownerOnly';
 import {
   listBackups,
   createBackup,
@@ -77,6 +78,7 @@ router.get('/download/:filename', (req: Request, res: Response) => {
     return res.status(404).json({ error: 'Backup not found' });
   }
 
+  res.set('Cache-Control', 'no-store');
   res.download(backupFilePath(filename), filename);
 });
 
@@ -120,6 +122,7 @@ const uploadTmp = multer({
 router.post('/upload-restore', uploadTmp.single('backup'), async (req: Request, res: Response) => {
   if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
   const zipPath = req.file.path;
+  chmodIfSupported(zipPath, OWNER_ONLY_FILE_MODE);
   const origName = req.file.originalname || 'upload.zip';
 
   try {
