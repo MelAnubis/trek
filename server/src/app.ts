@@ -76,6 +76,7 @@ import { authorizationHandler } from '@modelcontextprotocol/sdk/server/auth/hand
 import { clientRegistrationHandler } from '@modelcontextprotocol/sdk/server/auth/handlers/register';
 import type { OAuthMetadata } from '@modelcontextprotocol/sdk/shared/auth';
 import { getMcpSafeUrl } from './services/notifications';
+import { onlyImageFiles } from './utils/imageUpload';
 
 export function createApp(): express.Application {
   const app = express();
@@ -280,7 +281,9 @@ export function createApp(): express.Application {
   app.use('/uploads/avatars', express.static(path.join(__dirname, '../uploads/avatars')));
   app.use('/uploads/covers', express.static(path.join(__dirname, '../uploads/covers')));
   app.use('/uploads/place-images', express.static(path.join(__dirname, '../uploads/place-images')));
-  app.use('/uploads/journey', express.static(path.join(__dirname, '../uploads/journey')));
+  // Journey photos and covers are public (shared journeys): serve only image
+  // files from there, with nosniff and a sandboxing CSP.
+  app.use('/uploads/journey', onlyImageFiles, express.static(path.join(__dirname, '../uploads/journey')));
   app.use('/uploads/nav-photos', express.static(path.join(__dirname, '../uploads/nav-photos')));
 
   // Photos require either a valid logged-in session (via JWT with the

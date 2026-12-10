@@ -194,7 +194,7 @@ describe('resolveAndStoreGps — local EXIF', () => {
     const uploadsDir = path.join(__dirname, '../../uploads/journey');
     fs.mkdirSync(uploadsDir, { recursive: true });
     const filename = `test-gps-${Date.now()}.jpg`;
-    fs.writeFileSync(path.join(uploadsDir, filename), Buffer.from('not a real jpeg'));
+    fs.writeFileSync(path.join(uploadsDir, filename), Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('not a real jpeg')]));
 
     try {
       gpsQueue.push({ latitude: 48.8566, longitude: 2.3522 });
@@ -222,7 +222,7 @@ describe('resolveAndStoreGps — local EXIF', () => {
     const uploadsDir = path.join(__dirname, '../../uploads/journey');
     fs.mkdirSync(uploadsDir, { recursive: true });
     const filename = `test-nogps-${Date.now()}.jpg`;
-    fs.writeFileSync(path.join(uploadsDir, filename), Buffer.from('not a real jpeg'));
+    fs.writeFileSync(path.join(uploadsDir, filename), Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('not a real jpeg')]));
 
     try {
       // gpsQueue stays empty — exifr.gps() resolves undefined, as it would for a screenshot.

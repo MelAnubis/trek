@@ -7,7 +7,7 @@ import { authenticate } from '../middleware/auth';
 import { AuthRequest } from '../types';
 import * as blog from '../services/blogService';
 import { uploadGalleryPhotos, canEdit } from '../services/journeyService';
-import { getAllowedExtensions } from '../services/fileService';
+import { imageFileFilter, verifyImageUploads } from '../utils/imageUpload';
 import { resolveAndStoreTakenAt, resolveAndStoreGps } from '../services/memories/photoResolverService';
 
 /** Blog de una travesía: /api/journeys/:id/blog (montado con mergeParams). */
@@ -23,17 +23,7 @@ const upload = multer({
     filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase() || '.jpg'}`),
   }),
   limits: { fileSize: 25 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    if (!file.mimetype.startsWith('image/') || file.mimetype.includes('svg')) {
-      return cb(Object.assign(new Error('Only image files are allowed'), { statusCode: 400 }));
-    }
-    const ext = path.extname(file.originalname).toLowerCase().replace('.', '');
-    const allowed = getAllowedExtensions().split(',').map(e => e.trim().toLowerCase());
-    if (ext && !allowed.includes('*') && !allowed.includes(ext)) {
-      return cb(Object.assign(new Error(`File type .${ext} is not allowed`), { statusCode: 400 }));
-    }
-    cb(null, true);
-  },
+  fileFilter: imageFileFilter,
 });
 
 const journeyId = (req: Request) => Number(req.params.id);
@@ -70,7 +60,7 @@ router.delete('/posts/:postId', authenticate, (req: Request, res: Response) => {
 // A photo taken for the blog goes into the journey gallery. `client_id`
 // makes the upload idempotent: the phone may resend it after a dropped
 // connection without the photo appearing twice.
-router.post('/uploads', authenticate, upload.single('photo'), async (req: Request, res: Response) => {
+router.post('/uploads', authenticate, upload.single('photo'), verifyImageUploads, async (req: Request, res: Response) => {
   const userId = (req as AuthRequest).user.id;
   const jid = journeyId(req);
   const file = req.file;

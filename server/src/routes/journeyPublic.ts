@@ -5,6 +5,7 @@ import { streamPhoto } from '../services/memories/photoResolverService';
 import { streamImmichAsset } from '../services/memories/immichService';
 import path from 'node:path';
 import fs from 'node:fs';
+import { isImageExtension } from '../utils/imageUpload';
 
 const router = express.Router();
 
@@ -57,10 +58,11 @@ router.get('/:token/photo/:provider/:assetId/:ownerId/:kind', async (req: Reques
     const filePath = path.join(__dirname, '../../uploads/journey', assetId);
     const resolved = path.resolve(filePath);
     const uploadsDir = path.resolve(__dirname, '../../uploads');
-    if (!resolved.startsWith(uploadsDir) || !fs.existsSync(resolved)) {
+    if (!resolved.startsWith(uploadsDir) || !isImageExtension(path.extname(resolved)) || !fs.existsSync(resolved)) {
       return res.status(404).json({ error: 'Not found' });
     }
     res.set('Cache-Control', 'public, max-age=86400');
+    res.set('X-Content-Type-Options', 'nosniff');
     return res.sendFile(resolved);
   }
 

@@ -232,7 +232,7 @@ describe('resolveAndStoreTakenAt — local EXIF', () => {
     const uploadsDir = path.join(__dirname, '../../uploads/journey');
     fs.mkdirSync(uploadsDir, { recursive: true });
     const filename = `test-exif-${Date.now()}.jpg`;
-    fs.writeFileSync(path.join(uploadsDir, filename), Buffer.from('not a real jpeg'));
+    fs.writeFileSync(path.join(uploadsDir, filename), Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('not a real jpeg')]));
 
     try {
       exifQueue.push(new Date('2018-07-04T12:00:00.000Z'));
@@ -259,7 +259,7 @@ describe('resolveAndStoreTakenAt — local EXIF', () => {
     const uploadsDir = path.join(__dirname, '../../uploads/journey');
     fs.mkdirSync(uploadsDir, { recursive: true });
     const filename = `test-noexif-${Date.now()}.jpg`;
-    fs.writeFileSync(path.join(uploadsDir, filename), Buffer.from('not a real jpeg'));
+    fs.writeFileSync(path.join(uploadsDir, filename), Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('not a real jpeg')]));
 
     try {
       // exifQueue stays empty — exifr.parse() resolves undefined, as it would for a screenshot.

@@ -12,7 +12,7 @@ import { BOOK_SCHEMA_NEWER_CODE } from '../services/journeyBook/bookSchemaRev';
 import { db } from '../db/database';
 import { createOrUpdateJourneyShareLink, getJourneyShareLink, deleteJourneyShareLink, getPublicJourney } from '../services/journeyShareService';
 import { uploadToImmich } from '../services/memories/immichService';
-import { getAllowedExtensions } from '../services/fileService';
+import { imageFileFilter, verifyImageUploads, removeUploadedFiles } from '../utils/imageUpload';
 import { resolveAndStoreTakenAt, resolveAndStoreGps } from '../services/memories/photoResolverService';
 import { draftEntryStory } from '../services/journeyEntryDraftService';
 import { suggestAndApplyCover } from '../services/journeyCoverSuggestService';
@@ -33,27 +33,15 @@ const storage = multer.diskStorage({
   },
 });
 
-const imageFilter: multer.Options['fileFilter'] = (_req, file, cb) => {
-  if (!file.mimetype.startsWith('image/') || file.mimetype.includes('svg')) {
-    const err: Error & { statusCode?: number } = new Error('Only image files are allowed');
-    err.statusCode = 400;
-    return cb(err);
-  }
-  const ext = path.extname(file.originalname).toLowerCase().replace('.', '');
-  const allowed = getAllowedExtensions().split(',').map(e => e.trim().toLowerCase());
-  if (!allowed.includes('*') && !allowed.includes(ext)) {
-    const err: Error & { statusCode?: number } = new Error(`File type .${ext} is not allowed`);
-    err.statusCode = 400;
-    return cb(err);
-  }
-  cb(null, true);
-};
-
 const upload = multer({
   storage,
   limits: { fileSize: 20 * 1024 * 1024 },
-  fileFilter: imageFilter,
+  fileFilter: imageFileFilter,
 });
+
+// multer, then a look at the bytes of what it stored: see utils/imageUpload.ts.
+const uploadImages = (field: string) => [upload.array(field), verifyImageUploads];
+const uploadImage = (field: string) => [upload.single(field), verifyImageUploads];
 
 // ── Static prefix routes (MUST come before /:id) ─────────────────────────
 
@@ -105,7 +93,7 @@ router.delete('/entries/:entryId', authenticate, (req: Request, res: Response) =
 
 // ── Photos (prefix /photos and /entries — before /:id) ───────────────────
 
-router.post('/entries/:entryId/photos', authenticate, upload.array('photos'), async (req: Request, res: Response) => {
+router.post('/entries/:entryId/photos', authenticate, ...uploadImages('photos'), async (req: Request, res: Response) => {
   const authReq = req as AuthRequest;
   const files = req.files as Express.Multer.File[];
   if (!files?.length) return res.status(400).json({ error: 'No files uploaded' });
@@ -140,6 +128,10 @@ router.post('/entries/:entryId/photos', authenticate, upload.array('photos'), as
       await resolveAndStoreTakenAt(photo.photo_id, authReq.user.id);
       await resolveAndStoreGps(photo.photo_id, authReq.user.id);
       results.push(photo);
+    } else {
+      // Refused (no access to the entry): don't leave the file behind on a
+      // public static path.
+      removeUploadedFiles([file]);
     }
   }
 
@@ -216,14 +208,17 @@ router.delete('/photos/:photoId', authenticate, async (req: Request, res: Respon
 // ── Gallery (prefix /:id/gallery — before /:id) ──────────────────────────
 
 // Upload photos directly to the journey gallery (no entry association)
-router.post('/:id/gallery/photos', authenticate, upload.array('photos'), async (req: Request, res: Response) => {
+router.post('/:id/gallery/photos', authenticate, ...uploadImages('photos'), async (req: Request, res: Response) => {
   const authReq = req as AuthRequest;
   const files = req.files as Express.Multer.File[];
   if (!files?.length) return res.status(400).json({ error: 'No files uploaded' });
 
   const filePaths = files.map(f => ({ path: `journey/${f.filename}` }));
   const photos = svc.uploadGalleryPhotos(Number(req.params.id), authReq.user.id, filePaths);
-  if (!photos.length) return res.status(403).json({ error: 'Not allowed' });
+  if (!photos.length) {
+    removeUploadedFiles(files);
+    return res.status(403).json({ error: 'Not allowed' });
+  }
   for (const photo of photos) {
     await resolveAndStoreTakenAt(photo.photo_id, authReq.user.id);
     await resolveAndStoreGps(photo.photo_id, authReq.user.id);
@@ -303,12 +298,15 @@ router.post('/:id/suggest-title', authenticate, async (req: Request, res: Respon
   }
 });
 
-router.post('/:id/cover', authenticate, upload.single('cover'), (req: Request, res: Response) => {
+router.post('/:id/cover', authenticate, ...uploadImage('cover'), (req: Request, res: Response) => {
   const authReq = req as AuthRequest;
   if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
   const relativePath = `journey/${req.file.filename}`;
   const result = svc.updateJourney(Number(req.params.id), authReq.user.id, { cover_image: relativePath });
-  if (!result) return res.status(404).json({ error: 'Journey not found' });
+  if (!result) {
+    removeUploadedFiles([req.file]);
+    return res.status(404).json({ error: 'Journey not found' });
+  }
   res.json(result);
 });
 

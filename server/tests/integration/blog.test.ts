@@ -294,6 +294,31 @@ describe('Blog uploads', () => {
     expect((await request(app).post(url(j.id, '/uploads')).set('Cookie', authCookie(user.id)).attach('photo', jpeg, 'a.jpg')).status).toBe(400);
     expect((await request(app).post(url(j.id, '/uploads')).set('Cookie', authCookie(viewer.id)).field('client_id', 'local-photo-0002').attach('photo', jpeg, 'a.jpg')).status).toBe(403);
   });
+
+  it('BLOG-012b — a file that is not really an image is refused and not left on disk', async () => {
+    const { user } = createUser(testDb);
+    const j = createJourney(testDb, user.id);
+    const before = fs.existsSync(uploadsDir) ? fs.readdirSync(uploadsDir).length : 0;
+    const html = Buffer.from('<html><script>alert(document.cookie)</script></html>');
+    const forged = await request(app).post(url(j.id, '/uploads')).set('Cookie', authCookie(user.id))
+      .field('client_id', 'local-photo-0003').attach('photo', html, { filename: 'x.jpg', contentType: 'image/jpeg' });
+    expect(forged.status).toBe(400);
+    const other = await request(app).post(url(j.id, '/uploads')).set('Cookie', authCookie(user.id))
+      .field('client_id', 'local-photo-0004').attach('photo', html, { filename: 'x.html', contentType: 'image/png' });
+    expect(other.status).toBe(400);
+    expect(fs.readdirSync(uploadsDir).length).toBe(before);
+  });
+
+  it('BLOG-012c — the public journey folder serves image files only', async () => {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+    const name = `planted-${Date.now()}.html`;
+    fs.writeFileSync(path.join(uploadsDir, name), '<script>alert(1)</script>');
+    try {
+      expect((await request(app).get(`/uploads/journey/${name}`)).status).toBe(404);
+    } finally {
+      fs.unlinkSync(path.join(uploadsDir, name));
+    }
+  });
 });
 
 describe('Public blog', () => {
