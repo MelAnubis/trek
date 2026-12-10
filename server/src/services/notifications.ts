@@ -458,11 +458,16 @@ export async function sendPasswordResetEmail(
   }
 }
 
-export async function sendEmail(to: string, subject: string, body: string, userId?: number, navigateTarget?: string): Promise<boolean> {
+/** True when an SMTP server is set up, so mails to people without an account can go out. */
+export function isSmtpConfigured(): boolean {
+  return !!getSmtpConfig();
+}
+
+export async function sendEmail(to: string, subject: string, body: string, userId?: number, navigateTarget?: string, langOverride?: string): Promise<boolean> {
   const config = getSmtpConfig();
   if (!config) return false;
 
-  const lang = userId ? getUserLanguage(userId) : 'en';
+  const lang = langOverride || (userId ? getUserLanguage(userId) : 'en');
 
   try {
     const skipTls = process.env.SMTP_SKIP_TLS_VERIFY === 'true' || getAppSetting('smtp_skip_tls_verify') === 'true';

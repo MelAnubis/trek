@@ -85,6 +85,7 @@ const onListen = () => {
   scheduler.startTrekPhotoCacheCleanup();
   scheduler.startAirTrailSync();
   scheduler.startPhotoMetadataBackfill();
+  scheduler.startJourneyDigests();
   scheduler.startArteSync();
   const { startTokenCleanup } = require('./services/ephemeralTokens');
   startTokenCleanup();

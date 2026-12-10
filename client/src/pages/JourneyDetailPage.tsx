@@ -10,7 +10,7 @@ import { journeyPhotoRepo } from '../repo/journeyPhotoRepo'
 import { useAuthStore } from '../store/authStore'
 import { useSettingsStore } from '../store/settingsStore'
 import { useTranslation } from '../i18n'
-import { journeyApi, authApi, addonsApi, mapsApi, weatherApi, siteApi } from '../api/client'
+import { journeyApi, authApi, addonsApi, mapsApi, weatherApi, siteApi, type JourneyShareLinkInfo, type JourneyShareSettings } from '../api/client'
 import { addListener, removeListener } from '../api/websocket'
 import Navbar from '../components/Layout/Navbar'
 import JourneyMap from '../components/Journey/JourneyMapAuto'
@@ -25,6 +25,7 @@ import { DatePicker, ProviderPicker } from '../components/Journey/ProviderPicker
 import { addProviderGroups, usePhotoProviders } from '../components/Journey/usePhotoProviders'
 import { useToast } from '../components/shared/Toast'
 import ConfirmDialog from '../components/shared/ConfirmDialog'
+import JourneyShareReaders from '../components/Journey/JourneyShareReaders'
 import {
   ArrowLeft, RefreshCw, MoreHorizontal, Share2, Download, List, Grid, MapPin, Link, Copy,
   Clock, Package, Image, ChevronRight,
@@ -2766,31 +2767,53 @@ function ContributorInviteDialog({ journeyId, existingUserIds, onClose, onInvite
 
 function JourneyShareSection({ journeyId }: { journeyId: number }) {
   const { t } = useTranslation()
-  const [link, setLink] = useState<{ token: string; share_timeline: boolean; share_gallery: boolean; share_map: boolean; share_book: boolean; share_blog?: boolean } | null>(null)
+  const [link, setLink] = useState<JourneyShareLinkInfo | null>(null)
   const [loading, setLoading] = useState(true)
   const [copied, setCopied] = useState(false)
   const toast = useToast()
 
+  const reload = () => journeyApi.getShareLink(journeyId).then(d => setLink(d.link || null)).catch(() => {})
+
   useEffect(() => {
-    journeyApi.getShareLink(journeyId).then(d => setLink(d.link || null)).catch(() => {}).finally(() => setLoading(false))
+    reload().finally(() => setLoading(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [journeyId])
 
   const createLink = async () => {
     try {
       const res = await journeyApi.createShareLink(journeyId, { share_timeline: true, share_gallery: true, share_map: true })
       setLink({ token: res.token, share_timeline: true, share_gallery: true, share_map: true, share_book: false, share_blog: false })
+      // Then the full picture (views, readers' options) from the server.
+      journeyApi.getShareLink(journeyId).then(d => { if (d?.link) setLink(d.link) }).catch(() => {})
       toast.success(t('journey.share.linkCreated'))
     } catch { toast.error(t('journey.share.createFailed')) }
+  }
+
+  /** Every flag goes back each time (one left out would be switched off), plus the options being changed. */
+  const save = async (base: JourneyShareLinkInfo, patch: JourneyShareSettings): Promise<boolean> => {
+    try {
+      await journeyApi.createShareLink(journeyId, {
+        share_timeline: base.share_timeline, share_gallery: base.share_gallery, share_map: base.share_map,
+        share_book: base.share_book, share_blog: !!base.share_blog,
+        ...patch,
+      })
+      const d = await journeyApi.getShareLink(journeyId).catch(() => null)
+      if (d?.link) setLink(d.link)
+      return true
+    } catch (err) {
+      const code = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
+      toast.error(code === 'password_too_short' ? t('journey.share.passwordTooShort')
+        : code === 'invalid_expiry' ? t('journey.share.invalidExpiry')
+        : t('journey.share.updateFailed'))
+      return false
+    }
   }
 
   const togglePerm = async (key: 'share_timeline' | 'share_gallery' | 'share_map' | 'share_book' | 'share_blog') => {
     if (!link) return
     const updated = { ...link, [key]: !link[key] }
     setLink(updated)
-    try {
-      // Every flag goes back each time: one left out would be switched off.
-      await journeyApi.createShareLink(journeyId, { share_timeline: updated.share_timeline, share_gallery: updated.share_gallery, share_map: updated.share_map, share_book: updated.share_book, share_blog: !!updated.share_blog })
-    } catch { setLink(link); toast.error(t('journey.share.updateFailed')) }
+    if (!(await save(updated, {}))) setLink(link)
   }
 
   const deleteLink = async () => {
@@ -2860,6 +2883,9 @@ function JourneyShareSection({ journeyId }: { journeyId: number }) {
               </button>
             ))}
           </div>
+
+          <div className="h-px bg-zinc-200 dark:bg-zinc-700" />
+          <JourneyShareReaders journeyId={journeyId} link={link} onSave={patch => save(link, patch)} />
 
           {/* Delete link */}
           <button

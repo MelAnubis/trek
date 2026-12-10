@@ -1,7 +1,7 @@
 // FE-PAGE-PUBLICJOURNEY-001 to FE-PAGE-PUBLICJOURNEY-010
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import React from 'react';
-import { render, screen, waitFor, fireEvent } from '../../tests/helpers/render';
+import { render, screen, waitFor, fireEvent, within } from '../../tests/helpers/render';
 import { Routes, Route } from 'react-router-dom';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../tests/helpers/msw/server';
@@ -596,5 +596,86 @@ describe('JourneyPublicPage', () => {
     fireEvent.click(bookBtn!);
 
     await waitFor(() => expect(screen.getByText(/no book has been created/i)).toBeInTheDocument());
+  });
+});
+
+// ── Readers: password, expiry, comments, following ──────────────────────────
+
+describe('JourneyPublicPage — readers', () => {
+  it('FE-PAGE-PUBLICJOURNEY-R01: a protected link asks for the password and opens once it is right', async () => {
+    let unlocked = false;
+    server.use(
+      http.get('/api/public/journey/test-share-token', () =>
+        unlocked ? HttpResponse.json(mockJourneyData) : HttpResponse.json({ error: 'password_required' }, { status: 401 })),
+      http.post('/api/public/journey/test-share-token/unlock', async ({ request }) => {
+        const body = await request.json() as { password: string };
+        if (body.password !== 'secreto') return HttpResponse.json({ error: 'wrong_password' }, { status: 403 });
+        unlocked = true;
+        return HttpResponse.json({ success: true });
+      }),
+    );
+    const user = userEvent.setup();
+    render(<JourneyPublicPage />);
+    const field = await screen.findByLabelText('Password');
+    await user.type(field, 'nope');
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Wrong password');
+
+    await user.clear(field);
+    await user.type(field, 'secreto');
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    expect(await screen.findByText('Tokyo 2026')).toBeInTheDocument();
+  });
+
+  it('FE-PAGE-PUBLICJOURNEY-R02: an expired link says so', async () => {
+    server.use(http.get('/api/public/journey/test-share-token', () => HttpResponse.json({ error: 'expired' }, { status: 410 })));
+    render(<JourneyPublicPage />);
+    expect(await screen.findByText('Link expired')).toBeInTheDocument();
+  });
+
+  it('FE-PAGE-PUBLICJOURNEY-R03: comments show under their entry and a new one appears after posting', async () => {
+    const posted: unknown[] = [];
+    server.use(
+      http.get('/api/public/journey/test-share-token', () => HttpResponse.json({
+        ...mockJourneyData,
+        features: { comments: true, follow: false },
+        comments: [{ id: 1, entry_id: 10, author_name: 'Ana', body: 'Qué cruce', created_at: '2026-03-20T10:00:00Z' }],
+      })),
+      http.post('/api/public/journey/test-share-token/comments', async ({ request }) => {
+        const body = await request.json() as Record<string, unknown>;
+        posted.push(body);
+        return HttpResponse.json({ comment: { id: 2, entry_id: body.entry_id, author_name: body.name, body: body.body, created_at: '2026-03-21T10:00:00Z' } }, { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    render(<JourneyPublicPage />);
+    expect(await screen.findByText('Qué cruce')).toBeInTheDocument();
+
+    const temple = screen.getByTestId('public-comments-11');
+    await user.click(within(temple).getByRole('button', { name: /Comment/ }));
+    await user.type(within(temple).getByLabelText('Your name'), 'Luis');
+    await user.type(within(temple).getByLabelText('Your comment'), 'Precioso');
+    await user.click(within(temple).getByRole('button', { name: /Post/ }));
+    expect(await within(temple).findByText('Precioso')).toBeInTheDocument();
+    expect(posted[0]).toMatchObject({ entry_id: 11, name: 'Luis', body: 'Precioso', website: '' });
+  });
+
+  it('FE-PAGE-PUBLICJOURNEY-R04: following asks to confirm by email; no form when the link does not allow it', async () => {
+    server.use(
+      http.get('/api/public/journey/test-share-token', () => HttpResponse.json({ ...mockJourneyData, features: { comments: false, follow: true }, comments: [] })),
+      http.post('/api/public/journey/test-share-token/follow', () => HttpResponse.json({ success: true })),
+    );
+    const user = userEvent.setup();
+    const { unmount } = render(<JourneyPublicPage />);
+    await user.type(await screen.findByLabelText('you@email.com'), 'lector@example.com');
+    await user.click(screen.getByRole('button', { name: 'Follow' }));
+    expect(await screen.findByText(/open its link to confirm/)).toBeInTheDocument();
+    unmount();
+
+    setupSuccess();
+    render(<JourneyPublicPage />);
+    await screen.findByText('Tokyo 2026');
+    expect(screen.queryByTestId('public-follow')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('public-comments-10')).not.toBeInTheDocument();
   });
 });

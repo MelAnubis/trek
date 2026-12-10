@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   X, Pencil, Trash2, MapPin, Clock, Camera,
   Laugh, Smile, Meh, Frown,
@@ -42,9 +42,11 @@ interface Props {
   onPhotoClick: (photos: JourneyPhoto[], index: number) => void
   /** The planner's notes for this entry's day (journey.planner_notes[entry_date]). */
   plannerNotes?: PlannerNote[]
+  /** Shown under the entry: the readers' comments on a public link. */
+  footer?: ReactNode
 }
 
-export default function MobileEntryView({ entry, readOnly, publicPhotoUrl, onClose, onEdit, onDelete, onPhotoClick, plannerNotes = [] }: Props) {
+export default function MobileEntryView({ entry, readOnly, publicPhotoUrl, onClose, onEdit, onDelete, onPhotoClick, plannerNotes = [], footer }: Props) {
   const { t } = useTranslation()
   const photos = entry.photos || []
   const mood = entry.mood ? MOOD_CONFIG[entry.mood] : null
@@ -224,6 +226,7 @@ export default function MobileEntryView({ entry, readOnly, publicPhotoUrl, onClo
               )}
             </div>
           )}
+          {footer}
         </div>
       </div>
     </div>

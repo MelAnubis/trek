@@ -76,6 +76,8 @@ const RESET_TABLES = [
   'blog_uploads',
   'blog_post_entries',
   'blog_posts',
+  'journey_comments',
+  'journey_followers',
   'journey_share_tokens',
   'journey_photos',
   'journey_entries',

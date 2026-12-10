@@ -3,6 +3,10 @@ import crypto from 'crypto';
 import { isOwner } from './journeyService';
 import { getBookForPublicShare } from './journeyBookService';
 import type { BookRecord } from './journeyBook/bookStoreSchema';
+import { hashSharePassword, parseExpiry, SHARE_PASSWORD_MIN, SHARE_PASSWORD_MAX } from './journeyShareAccess';
+import { countComments, listPublicComments } from './journeyCommentService';
+import { countFollowers } from './journeyFollowService';
+import { isSmtpConfigured } from './notifications';
 
 interface JourneySharePermissions {
   share_timeline?: boolean;
@@ -10,6 +14,19 @@ interface JourneySharePermissions {
   share_map?: boolean;
   share_book?: boolean;
   share_blog?: boolean;
+  // The options below are left as they are when not sent.
+  /** A string sets the password, null removes it. */
+  password?: string | null;
+  /** ISO date in the future, or null for a link that never expires. */
+  expires_at?: string | null;
+  allow_comments?: boolean;
+  allow_follow?: boolean;
+}
+
+export class ShareLinkInputError extends Error {
+  constructor(public code: 'password_too_short' | 'password_too_long' | 'invalid_expiry') {
+    super(code);
+  }
 }
 
 interface JourneyShareTokenInfo {
@@ -20,6 +37,40 @@ interface JourneyShareTokenInfo {
   share_map: boolean;
   share_book: boolean;
   share_blog?: boolean;
+  has_password: boolean;
+  expires_at: string | null;
+  view_count: number;
+  last_viewed_at: string | null;
+  allow_comments: boolean;
+  allow_follow: boolean;
+  comment_count: number;
+  followers: { active: number; pending: number };
+  /** Following needs outgoing mail. */
+  mail_available: boolean;
+}
+
+/** Throws ShareLinkInputError for a bad password or expiry. */
+function extraColumns(permissions: JourneySharePermissions): { sets: string[]; values: unknown[] } {
+  const sets: string[] = [];
+  const values: unknown[] = [];
+  if (permissions.password !== undefined) {
+    if (permissions.password === null || permissions.password === '') {
+      sets.push('password_hash = ?'); values.push(null);
+    } else {
+      const pw = String(permissions.password);
+      if (pw.length < SHARE_PASSWORD_MIN) throw new ShareLinkInputError('password_too_short');
+      if (pw.length > SHARE_PASSWORD_MAX) throw new ShareLinkInputError('password_too_long');
+      sets.push('password_hash = ?'); values.push(hashSharePassword(pw));
+    }
+  }
+  if (permissions.expires_at !== undefined) {
+    const parsed = parseExpiry(permissions.expires_at);
+    if (!parsed.ok) throw new ShareLinkInputError('invalid_expiry');
+    sets.push('expires_at = ?'); values.push(parsed.value);
+  }
+  if (permissions.allow_comments !== undefined) { sets.push('allow_comments = ?'); values.push(permissions.allow_comments ? 1 : 0); }
+  if (permissions.allow_follow !== undefined) { sets.push('allow_follow = ?'); values.push(permissions.allow_follow ? 1 : 0); }
+  return { sets, values };
 }
 
 export function createOrUpdateJourneyShareLink(
@@ -41,17 +92,26 @@ export function createOrUpdateJourneyShareLink(
     share_blog = false,
   } = permissions;
 
+  // Validated before anything is written.
+  const extra = extraColumns(permissions);
+
   const existing = db.prepare('SELECT token FROM journey_share_tokens WHERE journey_id = ?').get(journeyId) as { token: string } | undefined;
+  let token: string;
+  let created = false;
   if (existing) {
     db.prepare('UPDATE journey_share_tokens SET share_timeline = ?, share_gallery = ?, share_map = ?, share_book = ?, share_blog = ? WHERE journey_id = ?')
       .run(share_timeline ? 1 : 0, share_gallery ? 1 : 0, share_map ? 1 : 0, share_book ? 1 : 0, share_blog ? 1 : 0, journeyId);
-    return { token: existing.token, created: false };
+    token = existing.token;
+  } else {
+    token = crypto.randomBytes(24).toString('base64url');
+    db.prepare('INSERT INTO journey_share_tokens (journey_id, token, created_by, share_timeline, share_gallery, share_map, share_book, share_blog) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(journeyId, token, createdBy, share_timeline ? 1 : 0, share_gallery ? 1 : 0, share_map ? 1 : 0, share_book ? 1 : 0, share_blog ? 1 : 0);
+    created = true;
   }
-
-  const token = crypto.randomBytes(24).toString('base64url');
-  db.prepare('INSERT INTO journey_share_tokens (journey_id, token, created_by, share_timeline, share_gallery, share_map, share_book, share_blog) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(journeyId, token, createdBy, share_timeline ? 1 : 0, share_gallery ? 1 : 0, share_map ? 1 : 0, share_book ? 1 : 0, share_blog ? 1 : 0);
-  return { token, created: true };
+  if (extra.sets.length) {
+    db.prepare(`UPDATE journey_share_tokens SET ${extra.sets.join(', ')} WHERE journey_id = ?`).run(...extra.values, journeyId);
+  }
+  return { token, created };
 }
 
 export function getJourneyShareLink(journeyId: number): JourneyShareTokenInfo | null {
@@ -65,6 +125,15 @@ export function getJourneyShareLink(journeyId: number): JourneyShareTokenInfo | 
     share_map: !!row.share_map,
     share_book: !!row.share_book,
     share_blog: !!row.share_blog,
+    has_password: !!row.password_hash,
+    expires_at: row.expires_at || null,
+    view_count: row.view_count || 0,
+    last_viewed_at: row.last_viewed_at || null,
+    allow_comments: !!row.allow_comments,
+    allow_follow: !!row.allow_follow,
+    comment_count: countComments(journeyId),
+    followers: countFollowers(journeyId),
+    mail_available: isSmtpConfigured(),
   };
 }
 
@@ -113,7 +182,7 @@ export function getPublicJourney(token: string) {
   // Entries with photos
   const entries = db.prepare(`
     SELECT je.* FROM journey_entries je
-    WHERE je.journey_id = ? AND je.type != 'skeleton'
+    WHERE je.journey_id = ? AND je.type != 'skeleton' AND COALESCE(je.is_draft, 0) = 0
     ORDER BY je.entry_date, je.sort_order
   `).all(row.journey_id) as any[];
 
@@ -173,6 +242,11 @@ export function getPublicJourney(token: string) {
       share_book: !!row.share_book,
       share_blog: !!row.share_blog,
     },
+    features: {
+      comments: !!row.allow_comments,
+      follow: !!row.allow_follow && isSmtpConfigured(),
+    },
+    comments: row.allow_comments ? listPublicComments(row.journey_id) : [],
   };
 }
 

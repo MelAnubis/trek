@@ -332,6 +332,22 @@ function startTrackingPrune(): void {
   trackingPruneTask = cron.schedule('41 3 * * *', run, { timezone: process.env.TZ || 'UTC' });
 }
 
+// Journey followers: one digest a day with the entries written since the last one
+let journeyDigestTask: ScheduledTask | null = null;
+
+function startJourneyDigests(): void {
+  if (journeyDigestTask) { journeyDigestTask.stop(); journeyDigestTask = null; }
+  journeyDigestTask = cron.schedule('17 20 * * *', async () => {
+    try {
+      const { sendDigests } = require('./services/journeyFollowService');
+      const n = await sendDigests();
+      if (n > 0) logInfo(`Journey digests: sent ${n}`);
+    } catch (err: unknown) {
+      logError(`Journey digests: ${err instanceof Error ? err.message : err}`);
+    }
+  }, { timezone: process.env.TZ || 'UTC' });
+}
+
 // Trek photo cache cleanup: every 2 hours — evict disk files and DB rows past their 1h TTL
 let trekPhotoCacheTask: ScheduledTask | null = null;
 
@@ -462,6 +478,7 @@ function stop(): void {
   if (idempotencyCleanupTask) { idempotencyCleanupTask.stop(); idempotencyCleanupTask = null; }
   if (trekPhotoCacheTask) { trekPhotoCacheTask.stop(); trekPhotoCacheTask = null; }
   if (airtrailSyncTask) { airtrailSyncTask.stop(); airtrailSyncTask = null; }
+  if (journeyDigestTask) { journeyDigestTask.stop(); journeyDigestTask = null; }
 }
 
-export { start, stop, startDemoReset, startTripReminders, startTodoReminders, startVersionCheck, startIdempotencyCleanup, startTrackingPrune, startTrekPhotoCacheCleanup, startAirTrailSync, startPhotoMetadataBackfill, startArteSync, loadSettings, saveSettings, VALID_INTERVALS };
+export { start, stop, startDemoReset, startTripReminders, startTodoReminders, startVersionCheck, startIdempotencyCleanup, startTrackingPrune, startTrekPhotoCacheCleanup, startAirTrailSync, startPhotoMetadataBackfill, startArteSync, startJourneyDigests, loadSettings, saveSettings, VALID_INTERVALS };

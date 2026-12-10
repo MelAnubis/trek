@@ -61,6 +61,12 @@ export default defineConfig({
             handler: 'NetworkOnly',
           },
           {
+            // Public journey links can be behind a password or expire: never
+            // keep their answers in the service worker's cache.
+            urlPattern: /\/api\/public\/journey\/.*/i,
+            handler: 'NetworkOnly',
+          },
+          {
             // API calls — prefer network, fall back to cache
             // Exclude sensitive endpoints (auth, admin, backup, settings) and the
             // illustrated-maps module (/api/arte: a whole static app plus saves that

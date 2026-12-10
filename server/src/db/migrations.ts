@@ -2953,6 +2953,49 @@ function runMigrations(db: Database.Database): void {
       const has = !!db.prepare("SELECT 1 FROM pragma_table_info('tracking_devices') WHERE name = 'altitude_ref'").get();
       if (!has) db.exec('ALTER TABLE tracking_devices ADD COLUMN altitude_ref TEXT');
     },
+    // 5.10.0 — Journey public link for readers: an optional password and
+    // expiry, a view counter, guest comments and followers by email.
+    () => {
+      const col = (name: string) => !!db.prepare("SELECT 1 FROM pragma_table_info('journey_share_tokens') WHERE name = ?").get(name);
+      if (!col('password_hash')) db.exec('ALTER TABLE journey_share_tokens ADD COLUMN password_hash TEXT');
+      if (!col('expires_at')) db.exec('ALTER TABLE journey_share_tokens ADD COLUMN expires_at TEXT');
+      if (!col('view_count')) db.exec('ALTER TABLE journey_share_tokens ADD COLUMN view_count INTEGER NOT NULL DEFAULT 0');
+      if (!col('last_viewed_at')) db.exec('ALTER TABLE journey_share_tokens ADD COLUMN last_viewed_at TEXT');
+      if (!col('allow_comments')) db.exec('ALTER TABLE journey_share_tokens ADD COLUMN allow_comments INTEGER NOT NULL DEFAULT 0');
+      if (!col('allow_follow')) db.exec('ALTER TABLE journey_share_tokens ADD COLUMN allow_follow INTEGER NOT NULL DEFAULT 0');
+      // Entries drafted from gallery photos wait here until the author keeps
+      // them: never on the public page, in a digest or in the book.
+      const hasDraft = !!db.prepare("SELECT 1 FROM pragma_table_info('journey_entries') WHERE name = 'is_draft'").get();
+      if (!hasDraft) db.exec('ALTER TABLE journey_entries ADD COLUMN is_draft INTEGER NOT NULL DEFAULT 0');
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS journey_comments (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          journey_id INTEGER NOT NULL REFERENCES journeys(id) ON DELETE CASCADE,
+          entry_id INTEGER REFERENCES journey_entries(id) ON DELETE CASCADE,
+          author_name TEXT NOT NULL,
+          body TEXT NOT NULL,
+          ip_hash TEXT,
+          created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_journey_comments_journey ON journey_comments(journey_id, created_at);
+        CREATE TABLE IF NOT EXISTS journey_followers (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          journey_id INTEGER NOT NULL REFERENCES journeys(id) ON DELETE CASCADE,
+          email TEXT NOT NULL,
+          lang TEXT NOT NULL DEFAULT 'en',
+          status TEXT NOT NULL DEFAULT 'pending',
+          confirm_token TEXT NOT NULL UNIQUE,
+          unsubscribe_token TEXT NOT NULL UNIQUE,
+          confirm_sent_count INTEGER NOT NULL DEFAULT 0,
+          confirm_window_start TEXT,
+          confirmed_at TEXT,
+          last_digest_at TEXT,
+          created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+          UNIQUE (journey_id, email)
+        );
+        CREATE INDEX IF NOT EXISTS idx_journey_followers_journey ON journey_followers(journey_id, status);
+      `);
+    },
   ];
 
   if (currentVersion < migrations.length) {

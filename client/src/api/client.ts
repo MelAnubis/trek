@@ -501,9 +501,19 @@ export const journeyApi = {
 
   // Share
   getShareLink: (id: number) => apiClient.get(`/journeys/${id}/share-link`).then(r => r.data),
-  createShareLink: (id: number, perms: { share_timeline?: boolean; share_gallery?: boolean; share_map?: boolean; share_book?: boolean; share_blog?: boolean }) => apiClient.post(`/journeys/${id}/share-link`, perms).then(r => r.data),
+  createShareLink: (id: number, perms: JourneyShareSettings) => apiClient.post(`/journeys/${id}/share-link`, perms).then(r => r.data),
   deleteShareLink: (id: number) => apiClient.delete(`/journeys/${id}/share-link`).then(r => r.data),
   getPublicJourney: (token: string) => apiClient.get(`/public/journey/${token}`).then(r => r.data),
+  unlockPublicJourney: (token: string, password: string) => apiClient.post(`/public/journey/${token}/unlock`, { password }).then(r => r.data),
+  addPublicComment: (token: string, data: { entry_id?: number | null; name: string; body: string; website?: string }) =>
+    apiClient.post(`/public/journey/${token}/comments`, data).then(r => r.data as { comment: JourneyComment | null }),
+  followPublicJourney: (token: string, email: string, lang: string, website?: string) =>
+    apiClient.post(`/public/journey/${token}/follow`, { email, lang, website }).then(r => r.data),
+  // Readers, seen from inside the app
+  listComments: (id: number) => apiClient.get(`/journeys/${id}/comments`).then(r => r.data as { comments: JourneyComment[] }),
+  deleteComment: (id: number, commentId: number) => apiClient.delete(`/journeys/${id}/comments/${commentId}`).then(r => r.data),
+  listFollowers: (id: number) => apiClient.get(`/journeys/${id}/followers`).then(r => r.data as { followers: JourneyFollower[] }),
+  removeFollower: (id: number, followerId: number) => apiClient.delete(`/journeys/${id}/followers/${followerId}`).then(r => r.data),
 
   // TREK Studio book — X-Socket-Id is attached automatically by the request
   // interceptor above, so the server can exclude this tab from its own save broadcast.
@@ -512,6 +522,54 @@ export const journeyApi = {
     apiClient.put(`/journeys/${id}/book`, data).then(r => r.data as { book: import('../types/book').BookRecord }),
   deleteBook: (id: number) => apiClient.delete(`/journeys/${id}/book`),
   getPublicBook: (token: string) => apiClient.get(`/public/journey/${token}/book`).then(r => r.data as { book: import('../types/book').BookRecord | null }),
+}
+
+export interface JourneyShareSettings {
+  share_timeline?: boolean
+  share_gallery?: boolean
+  share_map?: boolean
+  share_book?: boolean
+  share_blog?: boolean
+  /** A string sets the password, null removes it, left out keeps it. */
+  password?: string | null
+  /** ISO date in the future, or null for never. */
+  expires_at?: string | null
+  allow_comments?: boolean
+  allow_follow?: boolean
+}
+
+export interface JourneyShareLinkInfo {
+  token: string
+  share_timeline: boolean
+  share_gallery: boolean
+  share_map: boolean
+  share_book: boolean
+  share_blog?: boolean
+  has_password?: boolean
+  expires_at?: string | null
+  view_count?: number
+  last_viewed_at?: string | null
+  allow_comments?: boolean
+  allow_follow?: boolean
+  comment_count?: number
+  followers?: { active: number; pending: number }
+  mail_available?: boolean
+}
+
+export interface JourneyComment {
+  id: number
+  entry_id: number | null
+  author_name: string
+  body: string
+  created_at: string
+}
+
+export interface JourneyFollower {
+  id: number
+  email: string
+  status: 'pending' | 'active'
+  confirmed_at: string | null
+  created_at: string
 }
 
 export const immichApi = {

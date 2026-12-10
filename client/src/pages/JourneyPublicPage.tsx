@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useRef, useCallback } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { journeyApi } from '../api/client'
 import { useTranslation, SUPPORTED_LANGUAGES } from '../i18n'
 import { useSettingsStore } from '../store/settingsStore'
@@ -21,6 +21,10 @@ import { useIsMobile } from '../hooks/useIsMobile'
 import { formatLocationName } from '../utils/formatters'
 import { DAY_COLORS } from '../components/Journey/dayColors'
 import type { BookDocument } from '../types/book'
+import type { JourneyComment } from '../api/client'
+import {
+  PublicJourneyPasswordGate, PublicJourneyExpired, PublicComments, PublicFollowForm, publicErrorStatus,
+} from '../components/Journey/PublicJourneyReaders'
 
 interface PublicEntry {
   id: number
@@ -122,13 +126,31 @@ export default function JourneyPublicPage() {
       ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }, [])
 
-  useEffect(() => {
+  // A protected link answers 401 until its password is given, an expired one 410.
+  const [locked, setLocked] = useState(false)
+  const [expired, setExpired] = useState(false)
+  const [comments, setComments] = useState<JourneyComment[]>([])
+  const [searchParams] = useSearchParams()
+  const notice = searchParams.get('followed') ? 'followed' : searchParams.get('unsubscribed') ? 'unsubscribed' : null
+
+  const load = useCallback(() => {
     if (!token) return
+    setLoading(true)
     journeyApi.getPublicJourney(token)
-      .then(d => setData(d))
-      .catch(() => setError(true))
+      .then(d => { setData(d); setComments(d?.comments || []); setLocked(false); setError(false) })
+      .catch(err => {
+        const status = publicErrorStatus(err)
+        if (status === 401) setLocked(true)
+        else if (status === 410) setExpired(true)
+        else setError(true)
+      })
       .finally(() => setLoading(false))
   }, [token])
+
+  useEffect(() => { load() }, [load])
+
+  const features = (data?.features || {}) as { comments?: boolean; follow?: boolean }
+  const addComment = useCallback((c: JourneyComment) => setComments(cs => [...cs, c]), [])
 
   const entries = (data?.entries || []) as PublicEntry[]
   const gallery = (data?.gallery || []) as PublicGalleryPhoto[]
@@ -199,6 +221,9 @@ export default function JourneyPublicPage() {
       </div>
     )
   }
+
+  if (locked && token) return <PublicJourneyPasswordGate token={token} onUnlocked={load} />
+  if (expired) return <PublicJourneyExpired />
 
   if (error || !data) {
     return (
@@ -437,6 +462,10 @@ export default function JourneyPublicPage() {
                           )}
                         </div>
                       )}
+
+                      {features.comments && token && (
+                        <PublicComments token={token} entryId={entry.id} comments={comments} onAdded={addComment} />
+                      )}
                     </div>
                   </div>
                 )
@@ -631,6 +660,23 @@ export default function JourneyPublicPage() {
         </div>
       )}
 
+      {/* Readers: comments on the journey as a whole, and following by email */}
+      {(features.comments || features.follow || notice) && token && (
+        <div className="max-w-[900px] mx-auto px-4 md:px-8 flex flex-col gap-4">
+          {notice && (
+            <div className="max-w-[460px] mx-auto w-full rounded-xl border border-emerald-200 dark:border-emerald-800/40 bg-emerald-50 dark:bg-emerald-900/20 px-4 py-2.5 text-[12px] text-emerald-800 dark:text-emerald-300" role="status">
+              {notice === 'followed' ? t('journey.public.followConfirmed') : t('journey.public.unsubscribed')}
+            </div>
+          )}
+          {features.follow && <PublicFollowForm token={token} />}
+          {features.comments && (
+            <div className="max-w-[460px] mx-auto w-full">
+              <PublicComments token={token} entryId={null} comments={comments} onAdded={addComment} compact />
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Powered by */}
       <div className="flex flex-col items-center py-8 gap-2">
         <div className="!inline-flex !items-center !gap-[8px] !p-[8px_16px] !rounded-[20px] ![background:white] ![border:1px_solid_#e5e7eb] ![box-shadow:0_1px_3px_rgba(0,0,0,0.04)]">
@@ -655,6 +701,11 @@ export default function JourneyPublicPage() {
           readOnly
           publicPhotoUrl={(photoId) => `/api/public/journey/${token}/photos/${photoId}/original`}
           onClose={() => setViewingEntry(null)}
+          footer={features.comments && token ? (
+            <div className="px-1 pb-6">
+              <PublicComments token={token} entryId={viewingEntry.id} comments={comments} onAdded={addComment} />
+            </div>
+          ) : undefined}
           onEdit={() => {}}
           onDelete={() => {}}
           onPhotoClick={(photos, idx) => setLightbox({

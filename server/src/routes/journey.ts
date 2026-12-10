@@ -10,7 +10,9 @@ import * as journeyBookSvc from '../services/journeyBookService';
 import { bookSaveRequestSchema } from '../services/journeyBook/bookStoreSchema';
 import { BOOK_SCHEMA_NEWER_CODE } from '../services/journeyBook/bookSchemaRev';
 import { db } from '../db/database';
-import { createOrUpdateJourneyShareLink, getJourneyShareLink, deleteJourneyShareLink, getPublicJourney } from '../services/journeyShareService';
+import { createOrUpdateJourneyShareLink, getJourneyShareLink, deleteJourneyShareLink, getPublicJourney, ShareLinkInputError } from '../services/journeyShareService';
+import { listComments, deleteComment } from '../services/journeyCommentService';
+import { listFollowers, removeFollower } from '../services/journeyFollowService';
 import { uploadToImmich } from '../services/memories/immichService';
 import { imageFileFilter, verifyImageUploads, removeUploadedFiles } from '../utils/imageUpload';
 import { resolveAndStoreTakenAt, resolveAndStoreGps } from '../services/memories/photoResolverService';
@@ -446,16 +448,30 @@ router.patch('/:id/preferences', authenticate, (req: Request, res: Response) => 
 
 router.get('/:id/share-link', authenticate, (req: Request, res: Response) => {
   const authReq = req as AuthRequest;
-  const link = getJourneyShareLink(Number(req.params.id));
+  const journeyId = Number(req.params.id);
+  // Only people who can open the journey may learn its public token.
+  if (!svc.canAccessJourney(journeyId, authReq.user.id)) return res.status(404).json({ error: 'Journey not found' });
+  const link = getJourneyShareLink(journeyId);
   res.json({ link });
 });
 
 router.post('/:id/share-link', authenticate, (req: Request, res: Response) => {
   const authReq = req as AuthRequest;
-  const { share_timeline, share_gallery, share_map, share_book, share_blog } = req.body || {};
-  const result = createOrUpdateJourneyShareLink(Number(req.params.id), authReq.user.id, { share_timeline, share_gallery, share_map, share_book, share_blog });
-  if (!result) return res.status(403).json({ error: 'Not allowed' });
-  res.json(result);
+  const { share_timeline, share_gallery, share_map, share_book, share_blog, password, expires_at, allow_comments, allow_follow } = req.body || {};
+  try {
+    const result = createOrUpdateJourneyShareLink(Number(req.params.id), authReq.user.id, {
+      share_timeline, share_gallery, share_map, share_book, share_blog,
+      password: password === undefined ? undefined : (password === null ? null : String(password)),
+      expires_at,
+      allow_comments: allow_comments === undefined ? undefined : !!allow_comments,
+      allow_follow: allow_follow === undefined ? undefined : !!allow_follow,
+    });
+    if (!result) return res.status(403).json({ error: 'Not allowed' });
+    res.json(result);
+  } catch (err) {
+    if (err instanceof ShareLinkInputError) return res.status(400).json({ error: err.code });
+    throw err;
+  }
 });
 
 router.delete('/:id/share-link', authenticate, (req: Request, res: Response) => {
@@ -463,6 +479,34 @@ router.delete('/:id/share-link', authenticate, (req: Request, res: Response) => 
   if (!deleteJourneyShareLink(Number(req.params.id), authReq.user.id)) {
     return res.status(403).json({ error: 'Not allowed' });
   }
+  res.json({ success: true });
+});
+
+// ── Readers: comments and followers of the public link ───────────────────
+
+router.get('/:id/comments', authenticate, (req: Request, res: Response) => {
+  const comments = listComments(Number(req.params.id), (req as AuthRequest).user.id);
+  if (!comments) return res.status(404).json({ error: 'Journey not found' });
+  res.json({ comments });
+});
+
+router.delete('/:id/comments/:commentId', authenticate, (req: Request, res: Response) => {
+  const r = deleteComment(Number(req.params.id), Number(req.params.commentId), (req as AuthRequest).user.id);
+  if (r === null) return res.status(403).json({ error: 'Not allowed' });
+  if (!r) return res.status(404).json({ error: 'Comment not found' });
+  res.json({ success: true });
+});
+
+router.get('/:id/followers', authenticate, (req: Request, res: Response) => {
+  const followers = listFollowers(Number(req.params.id), (req as AuthRequest).user.id);
+  if (!followers) return res.status(403).json({ error: 'Not allowed' });
+  res.json({ followers });
+});
+
+router.delete('/:id/followers/:followerId', authenticate, (req: Request, res: Response) => {
+  const r = removeFollower(Number(req.params.id), Number(req.params.followerId), (req as AuthRequest).user.id);
+  if (r === null) return res.status(403).json({ error: 'Not allowed' });
+  if (!r) return res.status(404).json({ error: 'Follower not found' });
   res.json({ success: true });
 });
 
