@@ -52,6 +52,12 @@ jobs:
           STABLE="${STABLE_TAG#v}"
           STABLE="${STABLE:-0.0.0}"
 
+          # The fork's package.json may be ahead of the last tag: never go backwards
+          PKG=$(node -p "require('./server/package.json').version")
+          if [ "$(printf '%s\n%s\n' "$STABLE" "$PKG" | sort -V | tail -1)" = "$PKG" ]; then
+            STABLE="$PKG"
+          fi
+
           PRE_TAG=$(git tag -l 'v*-pre.*' | sort -V | tail -1)
 
           BUMP_INPUT="${{ github.event.inputs.bump || 'auto' }}"
@@ -102,16 +108,14 @@ jobs:
           echo "VERSION=$NEW_VERSION" >> $GITHUB_OUTPUT
           echo "$STABLE → $NEW_VERSION ($BUMP)"
 
-          # Update package.json files and Helm chart
+          # Update package.json files
           cd server && npm version "$NEW_VERSION" --no-git-tag-version && cd ..
           cd client && npm version "$NEW_VERSION" --no-git-tag-version && cd ..
-          sed -i "s/^version: .*/version: $NEW_VERSION/" charts/trek/Chart.yaml
-          sed -i "s/^appVersion: .*/appVersion: \"$NEW_VERSION\"/" charts/trek/Chart.yaml
 
           # Commit and tag
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add server/package.json server/package-lock.json client/package.json client/package-lock.json charts/trek/Chart.yaml
+          git add server/package.json server/package-lock.json client/package.json client/package-lock.json
           git commit -m "chore: bump version to $NEW_VERSION [skip ci]"
           git tag -a "v$NEW_VERSION" -m "v$NEW_VERSION"
           git push origin main --follow-tags
