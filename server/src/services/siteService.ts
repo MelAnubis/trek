@@ -14,7 +14,7 @@ import { getSitePostsFor, getSitePost } from './blogService';
 
 interface TripRow {
   id: number; title: string; description: string | null; start_date: string | null; end_date: string | null;
-  cover_image: string | null; trip_type: string | null; published_at: number | null; owner: string;
+  cover_image: string | null; trip_type: string | null; published_at: number | null; site_order: number | null; owner: string;
 }
 interface TrackRow {
   id: number; day_id: number | null; total_distance: number | null; total_elevation_gain: number | null;
@@ -27,10 +27,10 @@ const LINE_POINTS = 260;
 
 function tripRows(where = '', ...args: unknown[]): TripRow[] {
   return db.prepare(`
-    SELECT t.id, t.title, t.description, t.start_date, t.end_date, t.cover_image, t.trip_type, t.published_at, u.username AS owner
+    SELECT t.id, t.title, t.description, t.start_date, t.end_date, t.cover_image, t.trip_type, t.published_at, t.site_order, u.username AS owner
     FROM trips t JOIN users u ON u.id = t.user_id
     WHERE t.is_public = 1 ${where}
-    ORDER BY COALESCE(t.published_at, 0) DESC, t.id DESC
+    ORDER BY t.site_order IS NOT NULL, t.site_order ASC, COALESCE(t.published_at, 0) DESC, t.id DESC
   `).all(...args) as TripRow[];
 }
 
@@ -124,11 +124,12 @@ export function clearSiteCache(): void { cache.clear(); }
 export function getSiteHome(allowRegistration: boolean) {
   const routes = cached('routes', () => tripRows().map(summaryOf));
   const stories = getSitePostsFor(siteJournals());
-  return { routes, stories, registration: allowRegistration };
+  return { routes, stories, registration: allowRegistration, hero: resolveHero(routes, stories), texts: getSiteTexts() };
 }
 
 export function getSiteRoute(id: number) {
-  return cached(`route:${id}`, () => buildRoute(id));
+  const route = cached(`route:${id}`, () => buildRoute(id));
+  return route ? { ...route, texts: getSiteTexts() } : null;
 }
 
 function buildRoute(id: number) {
@@ -170,7 +171,8 @@ export function siteJournals(): number[] {
 }
 
 export function getSiteStory(slug: string) {
-  return getSitePost(siteJournals(), slug);
+  const story = getSitePost(siteJournals(), slug);
+  return story ? { ...story, texts: getSiteTexts() } : null;
 }
 
 /** A photo can be served publicly only if it belongs to a site journal. */
@@ -188,4 +190,139 @@ export function sitePhotoOwner(photoId: number): number | null {
 /** Only an admin marks a journey as the source of the public stories. */
 export function setSiteJournal(journeyId: number, on: boolean): boolean {
   return db.prepare('UPDATE journeys SET site_journal = ? WHERE id = ?').run(on ? 1 : 0, journeyId).changes > 0;
+}
+
+// ── Panel «Sitio público» (admin) ───────────────────────────────────────────
+//
+// Portada fijada y textos editables en app_settings; el orden de las rutas en
+// trips.site_order. Todo lo que no se toca se queda como antes: portada
+// automática y los textos de las traducciones.
+
+/** Texts of the public site an admin can rewrite (keys of `site.*` in the translations). */
+export const SITE_TEXT_KEYS = ['emptyHero', 'routesSub', 'storiesSub', 'joinTitle', 'joinText', 'footerNote'] as const;
+export const SITE_TEXT_LANGS = ['es', 'en'] as const;
+const TEXT_MAX = 400;
+export type SiteTexts = Partial<Record<string, Partial<Record<string, string>>>>;
+
+function readSetting(key: string): string | null {
+  return (db.prepare('SELECT value FROM app_settings WHERE key = ?').get(key) as { value: string } | undefined)?.value ?? null;
+}
+function writeSetting(key: string, value: string | null): void {
+  if (value == null) db.prepare('DELETE FROM app_settings WHERE key = ?').run(key);
+  else db.prepare('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)').run(key, value);
+}
+
+/** Only known languages and keys, trimmed non-empty strings: whatever is stored, nothing else leaks out. */
+function cleanTexts(input: unknown): SiteTexts {
+  const out: SiteTexts = {};
+  if (!input || typeof input !== 'object') return out;
+  for (const lang of SITE_TEXT_LANGS) {
+    const src = (input as Record<string, unknown>)[lang];
+    if (!src || typeof src !== 'object') continue;
+    for (const key of SITE_TEXT_KEYS) {
+      const v = (src as Record<string, unknown>)[key];
+      if (typeof v !== 'string') continue;
+      const s = v.trim().slice(0, TEXT_MAX);
+      if (s) (out[lang] ??= {})[key] = s;
+    }
+  }
+  return out;
+}
+
+export function getSiteTexts(): SiteTexts {
+  const raw = readSetting('site_texts');
+  if (!raw) return {};
+  try { return cleanTexts(JSON.parse(raw)); } catch { return {}; }
+}
+
+export function setSiteTexts(input: unknown): SiteTexts {
+  const texts = cleanTexts(input);
+  writeSetting('site_texts', Object.keys(texts).length ? JSON.stringify(texts) : null);
+  return texts;
+}
+
+/** The pinned cover: "route:<tripId>" or "story:<postId>", or null for the automatic one. */
+export function getSiteHeroSetting(): string | null {
+  return readSetting('site_hero');
+}
+
+type HeroRef = { kind: 'route'; id: number } | { kind: 'story'; id: string };
+
+function parseHero(v: string | null): HeroRef | null {
+  if (!v) return null;
+  const m = /^(route|story):(.+)$/.exec(v);
+  if (!m) return null;
+  if (m[1] === 'route') { const id = Number(m[2]); return Number.isInteger(id) && id > 0 ? { kind: 'route', id } : null; }
+  return { kind: 'story', id: m[2] };
+}
+
+/** The pinned cover, only while it is still on the site; otherwise the page picks one itself. */
+function resolveHero(routes: { id: number }[], stories: { id: string }[]): HeroRef | null {
+  const h = parseHero(getSiteHeroSetting());
+  if (!h) return null;
+  if (h.kind === 'route') return routes.some(r => r.id === h.id) ? h : null;
+  return stories.some(s => s.id === h.id) ? h : null;
+}
+
+export function setSiteHero(value: unknown): { ok: true; hero: string | null } | { error: string } {
+  if (value == null || value === '') { writeSetting('site_hero', null); return { ok: true, hero: null }; }
+  const h = typeof value === 'string' ? parseHero(value) : null;
+  if (!h) return { error: 'Invalid hero' };
+  if (h.kind === 'route' && !isPublicTrip(h.id)) return { error: 'Route is not public' };
+  if (h.kind === 'story' && !getSitePostsFor(siteJournals()).some(s => s.id === h.id)) return { error: 'Story is not on the site' };
+  const v = `${h.kind}:${h.id}`;
+  writeSetting('site_hero', v);
+  return { ok: true, hero: v };
+}
+
+/** Puts the public routes in this order; any left out keep no order and go on top, newest first. */
+export function setSiteRouteOrder(ids: unknown): boolean {
+  if (!Array.isArray(ids) || !ids.every(i => Number.isInteger(i) && i > 0)) return false;
+  db.transaction(() => {
+    db.prepare('UPDATE trips SET site_order = NULL WHERE site_order IS NOT NULL').run();
+    const set = db.prepare('UPDATE trips SET site_order = ? WHERE id = ? AND is_public = 1');
+    (ids as number[]).forEach((id, i) => set.run(i + 1, id));
+  })();
+  return true;
+}
+
+/** Same switch as in the trip form (routes/trips.ts), for an admin. */
+export function setSiteRoutePublic(tripId: number, on: boolean): boolean {
+  const r = db.prepare('UPDATE trips SET is_public = ?, published_at = CASE WHEN ? = 1 THEN COALESCE(published_at, ?) ELSE published_at END, site_order = CASE WHEN ? = 1 THEN site_order ELSE NULL END WHERE id = ?')
+    .run(on ? 1 : 0, on ? 1 : 0, Date.now(), on ? 1 : 0, tripId);
+  return r.changes > 0;
+}
+
+/** Everything the admin panel shows: what is public, what could be, the cover and the texts. */
+export function getSiteAdmin() {
+  const routes = tripRows().map(t => ({
+    id: t.id, title: t.title, owner: t.owner, cycling: t.trip_type === 'cycling',
+    start_date: t.start_date, published_at: t.published_at,
+    ordered: t.site_order != null,
+  }));
+  const candidates = db.prepare(`
+    SELECT t.id, t.title, u.username AS owner FROM trips t JOIN users u ON u.id = t.user_id
+    WHERE t.is_public = 0 AND COALESCE(t.is_archived, 0) = 0
+    ORDER BY t.id DESC LIMIT 500
+  `).all() as { id: number; title: string; owner: string }[];
+  const journals = db.prepare(`
+    SELECT j.id, j.title, u.username AS owner, j.site_journal,
+      (SELECT COUNT(*) FROM blog_posts p WHERE p.journey_id = j.id AND p.status = 'published') AS published_posts
+    FROM journeys j JOIN users u ON u.id = j.user_id
+    ORDER BY j.site_journal DESC, j.id DESC
+  `).all() as { id: number; title: string; owner: string; site_journal: number; published_posts: number }[];
+  const stories = getSitePostsFor(siteJournals()).map(s => ({
+    id: s.id, slug: s.slug, title: s.title, post_date: s.post_date, cover_photo_id: s.cover_photo_id, journey_id: s.journey_id,
+  }));
+  return {
+    routes,
+    candidates,
+    journals: journals.map(j => ({ ...j, site_journal: j.site_journal === 1 })),
+    stories,
+    hero: getSiteHeroSetting(),
+    hero_active: resolveHero(routes, stories) != null,
+    texts: getSiteTexts(),
+    text_keys: SITE_TEXT_KEYS,
+    text_langs: SITE_TEXT_LANGS,
+  };
 }

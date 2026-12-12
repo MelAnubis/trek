@@ -1,7 +1,12 @@
 import express, { NextFunction, Request, Response } from 'express';
 import { authenticate, adminOnly } from '../middleware/auth';
 import { getAppConfig } from '../services/authService';
-import { getSiteHome, getSiteRoute, getSiteStory, isPublicTrip, sitePhotoOwner, setSiteJournal, clearSiteCache } from '../services/siteService';
+import { writeAudit, getClientIp } from '../services/auditLog';
+import type { AuthRequest } from '../types';
+import {
+  getSiteHome, getSiteRoute, getSiteStory, isPublicTrip, sitePhotoOwner, setSiteJournal, clearSiteCache,
+  getSiteAdmin, setSiteHero, setSiteRouteOrder, setSiteRoutePublic, setSiteTexts,
+} from '../services/siteService';
 import { buildTripGpx, gpxFilename } from '../services/tripGpxExport';
 import { streamPhoto } from '../services/memories/photoResolverService';
 
@@ -67,7 +72,47 @@ router.put('/journals/:journeyId', authenticate, adminOnly, (req: Request, res: 
   const ok = setSiteJournal(Number(req.params.journeyId), req.body?.on === true);
   if (!ok) return res.status(404).json({ error: 'Not found' });
   clearSiteCache();
+  audit(req, 'site.journal', String(req.params.journeyId), { on: req.body?.on === true });
   res.json({ ok: true, site_journal: req.body?.on === true });
+});
+
+// ── Panel «Sitio público» (Administración) ──────────────────────────────────
+
+function audit(req: Request, action: string, resource: string | null, details?: Record<string, unknown>): void {
+  writeAudit({ userId: (req as AuthRequest).user.id, action, resource, ip: getClientIp(req), details });
+}
+
+router.get('/admin', authenticate, adminOnly, (_req: Request, res: Response) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(getSiteAdmin());
+});
+
+router.put('/admin/routes/order', authenticate, adminOnly, (req: Request, res: Response) => {
+  if (!setSiteRouteOrder(req.body?.ids)) return res.status(400).json({ error: 'ids must be a list of trip ids' });
+  clearSiteCache();
+  audit(req, 'site.route_order', null, { ids: req.body.ids });
+  res.json({ ok: true });
+});
+
+router.put('/admin/routes/:id', authenticate, adminOnly, (req: Request, res: Response) => {
+  const on = req.body?.public === true;
+  if (!setSiteRoutePublic(Number(req.params.id), on)) return res.status(404).json({ error: 'Not found' });
+  clearSiteCache();
+  audit(req, 'site.route_public', String(req.params.id), { on });
+  res.json({ ok: true, public: on });
+});
+
+router.put('/admin/hero', authenticate, adminOnly, (req: Request, res: Response) => {
+  const r = setSiteHero(req.body?.hero);
+  if ('error' in r) return res.status(400).json({ error: r.error });
+  audit(req, 'site.hero', r.hero, undefined);
+  res.json(r);
+});
+
+router.put('/admin/texts', authenticate, adminOnly, (req: Request, res: Response) => {
+  const texts = setSiteTexts(req.body?.texts);
+  audit(req, 'site.texts', null, undefined);
+  res.json({ ok: true, texts });
 });
 
 export default router;
