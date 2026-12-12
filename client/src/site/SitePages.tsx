@@ -29,9 +29,18 @@ export interface SiteStage {
   lines: [number, number][][]; profile: Profile
   places: { name: string; lat: number; lng: number; category: string | null }[]
 }
-export interface SiteRouteDetail extends SiteRoute { stages: SiteStage[]; extra_lines: [number, number][][]; gpx: boolean }
-export interface SiteHome { routes: SiteRoute[]; stories: ServerPostSummary[]; registration: boolean }
-interface StoryPage { post: ServerPost; prev: { slug: string; title: string } | null; next: { slug: string; title: string } | null }
+/** Texts an admin rewrote in «Sitio público»: language → key (without «site.») → text. */
+export type SiteTexts = Partial<Record<string, Partial<Record<string, string>>>>
+export type SiteHero = { kind: 'route'; id: number } | { kind: 'story'; id: string }
+export interface SiteRouteDetail extends SiteRoute { stages: SiteStage[]; extra_lines: [number, number][][]; gpx: boolean; texts?: SiteTexts }
+export interface SiteHome { routes: SiteRoute[]; stories: ServerPostSummary[]; registration: boolean; hero?: SiteHero | null; texts?: SiteTexts }
+interface StoryPage { post: ServerPost; prev: { slug: string; title: string } | null; next: { slug: string; title: string } | null; texts?: SiteTexts }
+
+/** `site.<key>`, unless an admin rewrote it for this language. */
+export function useSiteText(texts: SiteTexts | undefined): (key: string) => string {
+  const { t, language } = useTranslation()
+  return (key: string) => texts?.[language]?.[key] || t(`site.${key}`)
+}
 
 const PHOTO_BASE = '/api/site/photos'
 const sitePhoto = (id: number, kind: 'thumbnail' | 'original') => `${PHOTO_BASE}/${id}/${kind}`
@@ -65,8 +74,9 @@ function Sticker({ size = 13 }: { size?: number }) {
 
 // ── Layout ──────────────────────────────────────────────────────────────────
 
-function SiteShell({ children, registration }: { children: React.ReactNode; registration?: boolean }) {
+function SiteShell({ children, registration, texts }: { children: React.ReactNode; registration?: boolean; texts?: SiteTexts }) {
   const { t } = useTranslation()
+  const st = useSiteText(texts)
   const authed = useAuthStore(s => s.isAuthenticated)
   const home = useSiteHome()
   return (
@@ -96,7 +106,7 @@ function SiteShell({ children, registration }: { children: React.ReactNode; regi
       <footer className="border-t border-zinc-200 mt-20">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-10 flex flex-col sm:flex-row items-start sm:items-center gap-4 justify-between">
           <div className="flex items-center gap-3"><Sticker size={12} /><span className="text-[12px] text-zinc-500">{t('blog.public.footer')}</span></div>
-          <span className="text-[12px] text-zinc-400">{t('site.footerNote')}</span>
+          <span className="text-[12px] text-zinc-400">{st('footerNote')}</span>
         </div>
       </footer>
     </div>
@@ -131,11 +141,11 @@ export function SiteHomePage() {
   if (error) return <SiteShell><Empty text={t('site.unavailable')} /></SiteShell>
   if (!data) return <SiteShell><div className="h-[80vh]" /></SiteShell>
   return (
-    <SiteShell registration={data.registration}>
+    <SiteShell registration={data.registration} texts={data.texts}>
       <Hero data={data} />
-      <RoutesSection routes={data.routes} />
-      <StoriesSection stories={data.stories} />
-      <JoinBand registration={data.registration} />
+      <RoutesSection routes={data.routes} texts={data.texts} />
+      <StoriesSection stories={data.stories} texts={data.texts} />
+      <JoinBand registration={data.registration} texts={data.texts} />
     </SiteShell>
   )
 }
@@ -147,13 +157,20 @@ function Empty({ text }: { text: string }) {
 function Hero({ data }: { data: SiteHome }) {
   const { t, locale } = useTranslation()
   const fmt = useFmtDate()
-  const story = data.stories.find(s => s.cover_photo_id) || null
-  const route = data.routes[0] || null
-  // A story with a photo goes on the cover; without one, the latest route's profile does.
+  const st = useSiteText(data.texts)
+  // An admin may pin the cover in «Sitio público»; otherwise a story with a
+  // photo goes on it and, without one, the first route's profile does.
+  const pinned = data.hero ?? null
+  const story = pinned
+    ? (pinned.kind === 'story' ? data.stories.find(s => s.id === pinned.id) || null : null)
+    : data.stories.find(s => s.cover_photo_id) || null
+  const route = pinned
+    ? (pinned.kind === 'route' ? data.routes.find(r => r.id === pinned.id) || null : null)
+    : data.routes[0] || null
   if (story) {
     return (
       <Link to={`/relatos/${story.slug}`} className="block relative h-[72vh] min-h-[440px] max-h-[820px] overflow-hidden bg-[#111111] group">
-        <img src={sitePhoto(story.cover_photo_id!, 'original')} alt="" className="absolute inset-0 w-full h-full object-cover transition-transform duration-[1.2s] group-hover:scale-[1.02]" />
+        {story.cover_photo_id && <img src={sitePhoto(story.cover_photo_id, 'original')} alt="" className="absolute inset-0 w-full h-full object-cover transition-transform duration-[1.2s] group-hover:scale-[1.02]" />}
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/10" />
         <div className="absolute inset-x-0 bottom-0 max-w-[1200px] mx-auto px-4 sm:px-6 pb-10 sm:pb-14 text-white">
           <div className="text-[11px] font-semibold tracking-[0.16em] uppercase text-white/75">{t('site.story')} · {fmt(story.post_date, true)}</div>
@@ -184,7 +201,7 @@ function Hero({ data }: { data: SiteHome }) {
     <section className="bg-[#111111] text-white">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-24">
         <Sticker size={22} />
-        <h1 className="mt-6 text-[40px] sm:text-[64px] font-extrabold tracking-[-0.035em] leading-[0.95] max-w-[14ch]">{t('site.emptyHero')}</h1>
+        <h1 className="mt-6 text-[40px] sm:text-[64px] font-extrabold tracking-[-0.035em] leading-[0.95] max-w-[14ch]">{st('emptyHero')}</h1>
       </div>
     </section>
   )
@@ -199,11 +216,12 @@ function SectionHead({ id, title, sub }: { id: string; title: string; sub: strin
   )
 }
 
-function RoutesSection({ routes }: { routes: SiteRoute[] }) {
+function RoutesSection({ routes, texts }: { routes: SiteRoute[]; texts?: SiteTexts }) {
   const { t } = useTranslation()
+  const st = useSiteText(texts)
   return (
     <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-16">
-      <SectionHead id="rutas" title={t('site.routes')} sub={t('site.routesSub')} />
+      <SectionHead id="rutas" title={t('site.routes')} sub={st('routesSub')} />
       {routes.length === 0 ? <p className="text-zinc-500">{t('site.noRoutes')}</p> : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-12">
           {routes.map(r => <RouteCard key={r.id} r={r} />)}
@@ -241,14 +259,15 @@ function RouteCard({ r }: { r: SiteRoute }) {
   )
 }
 
-function StoriesSection({ stories }: { stories: ServerPostSummary[] }) {
+function StoriesSection({ stories, texts }: { stories: ServerPostSummary[]; texts?: SiteTexts }) {
   const { t } = useTranslation()
+  const st = useSiteText(texts)
   const fmt = useFmtDate()
   if (!stories.length) return null
   const [first, ...rest] = stories
   return (
     <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-20">
-      <SectionHead id="relatos" title={t('site.stories')} sub={t('site.storiesSub')} />
+      <SectionHead id="relatos" title={t('site.stories')} sub={st('storiesSub')} />
       <Link to={`/relatos/${first.slug}`} className="group grid md:grid-cols-[1.4fr_1fr] gap-6 md:gap-10 items-center">
         <div className="aspect-[4/3] bg-zinc-100 overflow-hidden">
           {first.cover_photo_id && <img src={sitePhoto(first.cover_photo_id, 'original')} alt="" loading="lazy" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.02]" />}
@@ -278,8 +297,9 @@ function StoriesSection({ stories }: { stories: ServerPostSummary[] }) {
   )
 }
 
-function JoinBand({ registration }: { registration: boolean }) {
+function JoinBand({ registration, texts }: { registration: boolean; texts?: SiteTexts }) {
   const { t } = useTranslation()
+  const st = useSiteText(texts)
   const authed = useAuthStore(s => s.isAuthenticated)
   if (authed) return null
   return (
@@ -287,8 +307,8 @@ function JoinBand({ registration }: { registration: boolean }) {
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-16 sm:py-20 grid md:grid-cols-[1.3fr_1fr] gap-10 items-end">
         <div>
           <span className="inline-block border border-white text-white leading-none !tracking-[0.1em] !p-[8px_10px]" style={{ fontFamily: JOST, fontWeight: 300, fontSize: 14 }}>#ESTODOBAJADA</span>
-          <h2 className="mt-6 text-[34px] sm:text-[52px] font-extrabold tracking-[-0.035em] leading-[0.98]">{t('site.joinTitle')}</h2>
-          <p className="mt-4 text-[16px] text-white/70 max-w-[46ch]" style={{ fontFamily: READING_FONT }}>{t('site.joinText')}</p>
+          <h2 className="mt-6 text-[34px] sm:text-[52px] font-extrabold tracking-[-0.035em] leading-[0.98]">{st('joinTitle')}</h2>
+          <p className="mt-4 text-[16px] text-white/70 max-w-[46ch]" style={{ fontFamily: READING_FONT }}>{st('joinText')}</p>
         </div>
         <div className="flex flex-wrap gap-3 md:justify-end">
           {registration && <Link to="/login?mode=register" className="h-12 px-6 rounded-xl bg-white text-[#111111] text-[15px] font-semibold inline-flex items-center gap-2">{t('site.createAccount')}<ArrowRight size={16} /></Link>}
@@ -327,7 +347,7 @@ export function SiteRoutePage() {
   const back = <Link to={`${home}#rutas`} className="inline-flex items-center gap-1.5 text-[13px] hover:underline"><ArrowLeft size={14} />{t('site.allRoutes')}</Link>
 
   return (
-    <SiteShell registration={registration}>
+    <SiteShell registration={registration} texts={data.texts}>
       {data.cover_image ? (
         <header className="relative h-[60vh] min-h-[380px] max-h-[720px] bg-[#111111] overflow-hidden">
           <img src={data.cover_image} alt="" className="absolute inset-0 w-full h-full object-cover" />
@@ -447,7 +467,7 @@ export function SiteStoryPage() {
   const { post, prev, next } = data
   const coverInline = post.blocks.some(b => b.type === 'photo' && b.photo.photoId === post.cover_photo_id)
   return (
-    <SiteShell>
+    <SiteShell texts={data.texts}>
       {post.cover_photo_id && !coverInline && (
         <div className="h-[56vh] min-h-[320px] max-h-[680px] bg-[#111111] overflow-hidden">
           <img src={sitePhoto(post.cover_photo_id, 'original')} alt="" className="w-full h-full object-cover" />

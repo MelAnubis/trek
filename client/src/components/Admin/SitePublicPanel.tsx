@@ -1,0 +1,262 @@
+/**
+ * Administración → «Sitio público»: todo lo que se ve en la zona pública
+ * (#ESTODOBAJADA) en una pantalla. Qué rutas salen y en qué orden, qué
+ * travesías alimentan «Relatos», qué va en portada y los textos fijos de la
+ * página, que antes solo se cambiaban tocando las traducciones y desplegando.
+ */
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
+import { ArrowDown, ArrowUp, ExternalLink, EyeOff, Loader2, Plus, RotateCcw, Save, Star } from 'lucide-react'
+import { siteApi, type SiteAdmin, type SiteTexts } from '../../api/client'
+import { useTranslation } from '../../i18n'
+import { useToast } from '../shared/Toast'
+import { getApiErrorMessage } from '../../types'
+import es from '../../i18n/translations/es'
+import en from '../../i18n/translations/en'
+
+const card = 'bg-white rounded-xl border border-slate-200 p-5 mb-4'
+const h3 = 'text-sm font-semibold text-slate-900'
+const hint = 'text-xs text-slate-500 mt-1'
+const btn = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 text-slate-700 hover:border-slate-400 disabled:opacity-40 disabled:cursor-not-allowed'
+const btnDark = 'inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg bg-slate-900 text-white hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed'
+const iconBtn = 'p-1.5 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed'
+
+export default function SitePublicPanel() {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const [data, setData] = useState<SiteAdmin | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [texts, setTexts] = useState<SiteTexts>({})
+  const [textsDirty, setTextsDirty] = useState(false)
+  const [addId, setAddId] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    siteApi.admin()
+      .then(d => { if (alive) { setData(d); setTexts(d.texts) } })
+      .catch(err => { if (alive) toast.error(getApiErrorMessage(err, t('admin.site.loadError'))) })
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  /** Runs a change, then reloads the panel so it shows what the server kept. */
+  const run = async (fn: () => Promise<unknown>, ok?: string) => {
+    setBusy(true)
+    try {
+      await fn()
+      if (ok) toast.success(ok)
+      const d = await siteApi.admin()
+      setData(d)
+      if (!textsDirty) setTexts(d.texts)
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, t('admin.site.saveError')))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!data) {
+    return <div className="flex items-center gap-2 text-sm text-slate-500 py-12 justify-center"><Loader2 size={16} className="animate-spin" />{t('common.loading')}</div>
+  }
+
+  const move = (i: number, dir: -1 | 1) => {
+    const ids = data.routes.map(r => r.id)
+    const j = i + dir
+    if (j < 0 || j >= ids.length) return
+    ;[ids[i], ids[j]] = [ids[j], ids[i]]
+    run(() => siteApi.setRouteOrder(ids))
+  }
+
+  return (
+    <div>
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-slate-900">{t('admin.site.title')}</h2>
+          <p className="text-sm text-slate-500 mt-1">{t('admin.site.subtitle')}</p>
+        </div>
+        <a href="/explora" target="_blank" rel="noopener noreferrer" className={btn}>
+          <ExternalLink size={13} />{t('admin.site.preview')}
+        </a>
+      </div>
+
+      <HeroCard data={data} busy={busy} onSet={hero => run(() => siteApi.setHero(hero), t('admin.site.saved'))} />
+
+      {/* Rutas */}
+      <section className={card} aria-labelledby="site-routes">
+        <h3 id="site-routes" className={h3}>{t('admin.site.routes')}</h3>
+        <p className={hint}>{t('admin.site.routesHint')}</p>
+        {data.routes.length === 0
+          ? <p className="text-sm text-slate-400 mt-4">{t('admin.site.noRoutes')}</p>
+          : (
+            <ol className="mt-4 divide-y divide-slate-100 border border-slate-100 rounded-lg">
+              {data.routes.map((r, i) => (
+                <li key={r.id} className="flex items-center gap-3 px-3 py-2" data-testid="site-admin-route">
+                  <span className="w-6 text-xs text-slate-400 tabular-nums text-right">{i + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-medium text-slate-900 truncate">{r.title}</div>
+                    <div className="text-xs text-slate-500">
+                      {r.owner}{r.cycling ? ` · ${t('site.bike')}` : ''}{!r.ordered ? ` · ${t('admin.site.unordered')}` : ''}
+                    </div>
+                  </div>
+                  <button type="button" className={iconBtn} disabled={busy || i === 0} onClick={() => move(i, -1)} aria-label={t('admin.site.moveUp')} title={t('admin.site.moveUp')}><ArrowUp size={15} /></button>
+                  <button type="button" className={iconBtn} disabled={busy || i === data.routes.length - 1} onClick={() => move(i, 1)} aria-label={t('admin.site.moveDown')} title={t('admin.site.moveDown')}><ArrowDown size={15} /></button>
+                  <a href={`/rutas/${r.id}`} target="_blank" rel="noopener noreferrer" className={iconBtn} aria-label={t('admin.site.view')} title={t('admin.site.view')}><ExternalLink size={15} /></a>
+                  <button type="button" className={btn} disabled={busy} onClick={() => run(() => siteApi.setRoutePublic(r.id, false), t('admin.site.routeHidden'))}>
+                    <EyeOff size={13} />{t('admin.site.hide')}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+        {data.candidates.length > 0 && (
+          <div className="mt-4 flex flex-col sm:flex-row gap-2">
+            <select
+              value={addId}
+              onChange={e => setAddId(e.target.value)}
+              className="flex-1 px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white"
+              aria-label={t('admin.site.addRoute')}
+            >
+              <option value="">{t('admin.site.addRoutePlaceholder')}</option>
+              {data.candidates.map(c => <option key={c.id} value={c.id}>{c.title} — {c.owner}</option>)}
+            </select>
+            <button
+              type="button"
+              className={btn}
+              disabled={busy || !addId}
+              onClick={() => { const id = Number(addId); setAddId(''); run(() => siteApi.setRoutePublic(id, true), t('admin.site.routePublished')) }}
+            >
+              <Plus size={13} />{t('admin.site.publish')}
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* Relatos */}
+      <section className={card} aria-labelledby="site-stories">
+        <h3 id="site-stories" className={h3}>{t('admin.site.journals')}</h3>
+        <p className={hint}>{t('admin.site.journalsHint')}</p>
+        {data.journals.length === 0
+          ? <p className="text-sm text-slate-400 mt-4">{t('admin.site.noJournals')}</p>
+          : (
+            <ul className="mt-4 divide-y divide-slate-100 border border-slate-100 rounded-lg max-h-[360px] overflow-y-auto">
+              {data.journals.map(j => (
+                <li key={j.id} className="flex items-center gap-3 px-3 py-2">
+                  <label className="flex items-center gap-3 flex-1 min-w-0 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      className="w-4 h-4 accent-black"
+                      checked={j.site_journal}
+                      disabled={busy}
+                      onChange={e => { const on = e.target.checked; run(() => siteApi.setJournal(j.id, on), t('admin.site.saved')) }}
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-slate-900 truncate">{j.title || t('admin.site.untitled')}</span>
+                      <span className="block text-xs text-slate-500">{j.owner} · {t('admin.site.postsCount', { count: j.published_posts })}</span>
+                    </span>
+                  </label>
+                  <a href={`/journey/${j.id}`} target="_blank" rel="noopener noreferrer" className={iconBtn} aria-label={t('admin.site.edit')} title={t('admin.site.edit')}><ExternalLink size={15} /></a>
+                </li>
+              ))}
+            </ul>
+          )}
+      </section>
+
+      <TextsCard
+        keys={data.text_keys}
+        langs={data.text_langs}
+        texts={texts}
+        dirty={textsDirty}
+        busy={busy}
+        onChange={(lang, key, value) => {
+          setTexts(prev => ({ ...prev, [lang]: { ...prev[lang], [key]: value } }))
+          setTextsDirty(true)
+        }}
+        onReset={() => { setTexts(data.texts); setTextsDirty(false) }}
+        onSave={() => run(async () => {
+          const r = await siteApi.setTexts(texts)
+          setTexts(r.texts)
+          setTextsDirty(false)
+        }, t('admin.site.saved'))}
+      />
+    </div>
+  )
+}
+
+function HeroCard({ data, busy, onSet }: { data: SiteAdmin; busy: boolean; onSet: (hero: string | null) => void }) {
+  const { t } = useTranslation()
+  const options = useMemo(() => [
+    ...data.routes.map(r => ({ value: `route:${r.id}`, label: `${t('site.route')} · ${r.title}` })),
+    ...data.stories.map(s => ({ value: `story:${s.id}`, label: `${t('site.story')} · ${s.title}` })),
+  ], [data, t])
+  const value = data.hero && data.hero_active ? data.hero : ''
+  return (
+    <section className={card} aria-labelledby="site-hero">
+      <h3 id="site-hero" className={`${h3} flex items-center gap-1.5`}><Star size={14} />{t('admin.site.hero')}</h3>
+      <p className={hint}>{t('admin.site.heroHint')}</p>
+      {data.hero && !data.hero_active && <p className="text-xs text-amber-600 mt-2">{t('admin.site.heroGone')}</p>}
+      <select
+        value={value}
+        disabled={busy}
+        onChange={e => onSet(e.target.value || null)}
+        className="mt-3 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white"
+        aria-label={t('admin.site.hero')}
+      >
+        <option value="">{t('admin.site.heroAuto')}</option>
+        {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    </section>
+  )
+}
+
+const LANG_LABEL: Record<string, string> = { es: 'Español', en: 'English' }
+const LONG_KEYS = new Set(['joinText'])
+
+function TextsCard({ keys, langs, texts, dirty, busy, onChange, onReset, onSave }: {
+  keys: string[]; langs: string[]; texts: SiteTexts; dirty: boolean; busy: boolean
+  onChange: (lang: string, key: string, value: string) => void; onReset: () => void; onSave: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <section className={card} aria-labelledby="site-texts">
+      <h3 id="site-texts" className={h3}>{t('admin.site.texts')}</h3>
+      <p className={hint}>{t('admin.site.textsHint')}</p>
+      <div className="mt-4 space-y-5">
+        {keys.map(key => (
+          <div key={key}>
+            <div className="text-xs font-semibold text-slate-700 mb-1.5">{t(`admin.site.text.${key}`)}</div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {langs.map(lang => {
+                const props = {
+                  value: texts[lang]?.[key] ?? '',
+                  onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(lang, key, e.target.value),
+                  placeholder: defaultText(lang, key),
+                  maxLength: 400,
+                  className: 'w-full px-3 py-2 border border-slate-200 rounded-lg text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-400',
+                  'aria-label': `${t(`admin.site.text.${key}`)} (${LANG_LABEL[lang] || lang})`,
+                }
+                return (
+                  <label key={lang} className="block">
+                    <span className="block text-[11px] uppercase tracking-wide text-slate-400 mb-0.5">{LANG_LABEL[lang] || lang}</span>
+                    {LONG_KEYS.has(key) ? <textarea {...props} rows={3} /> : <input type="text" {...props} />}
+                  </label>
+                )
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-5 flex gap-2 justify-end">
+        <button type="button" className={btn} disabled={busy || !dirty} onClick={onReset}><RotateCcw size={13} />{t('admin.site.discard')}</button>
+        <button type="button" className={btnDark} disabled={busy || !dirty} onClick={onSave}>
+          {busy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}{t('admin.site.saveTexts')}
+        </button>
+      </div>
+    </section>
+  )
+}
+
+// The default of each text in each language, shown as the placeholder: an empty field means "use this".
+const DEFAULTS: Record<string, Record<string, unknown>> = { es: es as Record<string, unknown>, en: en as Record<string, unknown> }
+function defaultText(lang: string, key: string): string {
+  const v = DEFAULTS[lang]?.[`site.${key}`]
+  return typeof v === 'string' ? v : ''
+}

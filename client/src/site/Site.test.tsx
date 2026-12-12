@@ -54,6 +54,20 @@ describe('Site pages', () => {
     expect(screen.getAllByRole('link', { name: /Crear cuenta|Create account/ })[0]).toHaveAttribute('href', '/login?mode=register')
   })
 
+  it('FE-SITE-010: a pinned route goes on the cover over a story with a photo, and rewritten texts replace the usual ones', async () => {
+    const texts = {
+      es: { joinTitle: 'Súbete a la bici', routesSub: 'Elegidas a mano', footerNote: 'Pie nuevo' },
+      en: { joinTitle: 'Súbete a la bici', routesSub: 'Elegidas a mano', footerNote: 'Pie nuevo' },
+    }
+    server.use(http.get('/api/site', () => HttpResponse.json({ routes: [route], stories: [story], registration: true, hero: { kind: 'route', id: 7 }, texts })))
+    render(<SiteHomePage />)
+    expect(await screen.findByRole('heading', { level: 1, name: route.title })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: story.title })).toBeNull()
+    expect(screen.getByRole('heading', { level: 2, name: 'Súbete a la bici' })).toBeInTheDocument()
+    expect(screen.getByText('Elegidas a mano')).toBeInTheDocument()
+    expect(screen.getByText('Pie nuevo')).toBeInTheDocument()
+  })
+
   it('FE-SITE-004: with registration closed there is no sign-up button; a logged-in user gets "open the app" and no join band', async () => {
     server.use(http.get('/api/site', () => HttpResponse.json({ routes: [route], stories: [], registration: false })))
     const { unmount } = render(<SiteHomePage />)

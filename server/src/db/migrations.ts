@@ -2996,6 +2996,14 @@ function runMigrations(db: Database.Database): void {
         CREATE INDEX IF NOT EXISTS idx_journey_followers_journey ON journey_followers(journey_id, status);
       `);
     },
+    // Zona pública: el orden de las rutas lo pone un admin desde «Sitio
+    // público». NULL = sin ordenar (va arriba, por fecha de publicación).
+    // La portada fijada y los textos editables van en app_settings
+    // (site_hero, site_texts).
+    () => {
+      const has = !!db.prepare("SELECT 1 FROM pragma_table_info('trips') WHERE name = 'site_order'").get();
+      if (!has) db.exec('ALTER TABLE trips ADD COLUMN site_order INTEGER');
+    },
   ];
 
   if (currentVersion < migrations.length) {

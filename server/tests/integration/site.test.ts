@@ -207,3 +207,92 @@ describe('Zona pública', () => {
     expect((await request(app).get('/api/site')).body.registration).toBe(true);
   });
 });
+
+describe('Panel «Sitio público» (admin)', () => {
+  it('SITE-ADM-001 — only an admin sees and changes the panel', async () => {
+    const { user } = createUser(testDb);
+    expect((await request(app).get('/api/site/admin')).status).toBe(401);
+    expect((await request(app).get('/api/site/admin').set('Cookie', authCookie(user.id))).status).toBe(403);
+    expect((await request(app).put('/api/site/admin/texts').set('Cookie', authCookie(user.id)).send({ texts: { es: { joinTitle: 'x' } } })).status).toBe(403);
+    expect((await request(app).put('/api/site/admin/hero').set('Cookie', authCookie(user.id)).send({ hero: null })).status).toBe(403);
+    expect((await request(app).put('/api/site/admin/routes/order').set('Cookie', authCookie(user.id)).send({ ids: [] })).status).toBe(403);
+  });
+
+  it('SITE-ADM-002 — publish, unpublish and order routes; unordered ones go on top', async () => {
+    const { user: admin } = createAdmin(testDb);
+    const { user } = createUser(testDb);
+    const a = createTrip(testDb, user.id, { title: 'A' });
+    const b = createTrip(testDb, user.id, { title: 'B' });
+    const c = createTrip(testDb, user.id, { title: 'C' });
+    const put = (path: string, body: object) => request(app).put(`/api/site/admin${path}`).set('Cookie', authCookie(admin.id)).send(body);
+
+    for (const t of [a, b]) expect((await put(`/routes/${t.id}`, { public: true })).status).toBe(200);
+    const panel = await request(app).get('/api/site/admin').set('Cookie', authCookie(admin.id));
+    expect(panel.body.routes.map((r: any) => r.title).sort()).toEqual(['A', 'B']);
+    expect(panel.body.candidates.map((r: any) => r.title)).toContain('C');
+
+    expect((await put('/routes/order', { ids: [a.id, b.id] })).status).toBe(200);
+    expect((await request(app).get('/api/site')).body.routes.map((r: any) => r.title)).toEqual(['A', 'B']);
+    expect((await put('/routes/order', { ids: [b.id, a.id] })).status).toBe(200);
+    expect((await request(app).get('/api/site')).body.routes.map((r: any) => r.title)).toEqual(['B', 'A']);
+
+    await put(`/routes/${c.id}`, { public: true });
+    expect((await request(app).get('/api/site')).body.routes.map((r: any) => r.title)).toEqual(['C', 'B', 'A']);
+
+    await put(`/routes/${b.id}`, { public: false });
+    expect((await request(app).get('/api/site')).body.routes.map((r: any) => r.title)).toEqual(['C', 'A']);
+    expect(testDb.prepare('SELECT site_order FROM trips WHERE id = ?').get(b.id)).toMatchObject({ site_order: null });
+
+    expect((await put('/routes/order', { ids: ['x'] })).status).toBe(400);
+    expect((await put('/routes/999999', { public: true })).status).toBe(404);
+  });
+
+  it('SITE-ADM-003 — the pinned cover only takes what is on the site, and falls back when it leaves', async () => {
+    const { user: admin } = createAdmin(testDb);
+    const pub = createTrip(testDb, admin.id, { title: 'Pública' });
+    const priv = createTrip(testDb, admin.id, { title: 'Privada' });
+    testDb.prepare('UPDATE trips SET is_public = 1 WHERE id = ?').run(pub.id);
+    const put = (hero: unknown) => request(app).put('/api/site/admin/hero').set('Cookie', authCookie(admin.id)).send({ hero });
+
+    expect((await request(app).get('/api/site')).body.hero).toBeNull();
+    expect((await put(`route:${priv.id}`)).status).toBe(400);
+    expect((await put('story:nope')).status).toBe(400);
+    expect((await put('cualquier cosa')).status).toBe(400);
+    expect((await put(`route:${pub.id}`)).status).toBe(200);
+    expect((await request(app).get('/api/site')).body.hero).toEqual({ kind: 'route', id: pub.id });
+
+    // Si la ruta deja de ser pública, la portada vuelve a ser automática.
+    testDb.prepare('UPDATE trips SET is_public = 0 WHERE id = ?').run(pub.id);
+    clearSiteCache();
+    expect((await request(app).get('/api/site')).body.hero).toBeNull();
+
+    expect((await put(null)).status).toBe(200);
+    expect(testDb.prepare("SELECT 1 FROM app_settings WHERE key = 'site_hero'").get()).toBeUndefined();
+  });
+
+  it('SITE-ADM-004 — texts: only known keys and languages, trimmed, empty ones dropped; served on every public page', async () => {
+    const { user: admin } = createAdmin(testDb);
+    const pub = createTrip(testDb, admin.id, { title: 'Ruta' });
+    testDb.prepare('UPDATE trips SET is_public = 1 WHERE id = ?').run(pub.id);
+    const r = await request(app).put('/api/site/admin/texts').set('Cookie', authCookie(admin.id)).send({
+      texts: {
+        es: { joinTitle: '  Apúntate  ', joinText: '', inventado: 'no', footerNote: 'x'.repeat(1000) },
+        en: { routesSub: 'Every route' },
+        fr: { joinTitle: 'non' },
+      },
+    });
+    expect(r.status).toBe(200);
+    expect(r.body.texts).toEqual({ es: { joinTitle: 'Apúntate', footerNote: 'x'.repeat(400) }, en: { routesSub: 'Every route' } });
+    expect((await request(app).get('/api/site')).body.texts.es.joinTitle).toBe('Apúntate');
+    expect((await request(app).get(`/api/site/routes/${pub.id}`)).body.texts.en.routesSub).toBe('Every route');
+
+    await request(app).put('/api/site/admin/texts').set('Cookie', authCookie(admin.id)).send({ texts: {} });
+    expect((await request(app).get('/api/site')).body.texts).toEqual({});
+  });
+
+  it('SITE-ADM-005 — changes are written to the audit log', async () => {
+    const { user: admin } = createAdmin(testDb);
+    await request(app).put('/api/site/admin/texts').set('Cookie', authCookie(admin.id)).send({ texts: { es: { joinTitle: 'Hola' } } });
+    expect(testDb.prepare("SELECT action FROM audit_log WHERE action = 'site.texts'").get()).toBeTruthy();
+  });
+});
