@@ -488,9 +488,28 @@ export function getPublicPost(token: string, slugOrId: string) {
 
 // ── Zona pública: relatos de los diarios del sitio (services/siteService.ts) ──
 
+/**
+ * A published post as a page of the site (services/siteService.ts), with the
+ * photos it shows: only those may be served without login for it.
+ */
+export function getSitePagePost(postId: string) {
+  const row = db.prepare(`SELECT * FROM blog_posts WHERE id = ? AND status = 'published'`).get(postId) as PostRow | undefined;
+  if (!row) return null;
+  const { own_entry_id: _own, add_to_journey: _add, ...post } = fullPost(row);
+  const photoIds = new Set<number>([
+    ...photoRefsOf(post.blocks, true).map(p => p.photoId),
+    ...(post.cover_photo_id ? [post.cover_photo_id] : []),
+    ...post.entries.map(e => (e as { photo_id?: number | null }).photo_id).filter((id): id is number => typeof id === 'number'),
+  ].filter(id => Number.isInteger(id)));
+  return { post: publicShape(post), photoIds };
+}
+
+// A post made into a page of the site (site_pages) is a page, not a story.
+const NOT_A_PAGE = 'id NOT IN (SELECT post_id FROM site_pages)';
+
 export function getSitePostsFor(journeyIds: number[]) {
   if (!journeyIds.length) return [];
-  const rows = db.prepare(`SELECT * FROM blog_posts WHERE status = 'published' AND journey_id IN (${journeyIds.map(() => '?').join(',')})
+  const rows = db.prepare(`SELECT * FROM blog_posts WHERE status = 'published' AND ${NOT_A_PAGE} AND journey_id IN (${journeyIds.map(() => '?').join(',')})
     ORDER BY COALESCE(post_date, '') DESC, published_at DESC`).all(...journeyIds) as PostRow[];
   return rows.map(r => publicShape(summary(r)));
 }
@@ -498,10 +517,10 @@ export function getSitePostsFor(journeyIds: number[]) {
 export function getSitePost(journeyIds: number[], slugOrId: string) {
   if (!journeyIds.length) return null;
   const inList = journeyIds.map(() => '?').join(',');
-  const row = db.prepare(`SELECT * FROM blog_posts WHERE status = 'published' AND journey_id IN (${inList}) AND (slug = ? OR id = ?)
+  const row = db.prepare(`SELECT * FROM blog_posts WHERE status = 'published' AND ${NOT_A_PAGE} AND journey_id IN (${inList}) AND (slug = ? OR id = ?)
     ORDER BY published_at DESC LIMIT 1`).get(...journeyIds, slugOrId, slugOrId) as PostRow | undefined;
   if (!row) return null;
-  const all = db.prepare(`SELECT id, slug, title FROM blog_posts WHERE status = 'published' AND journey_id IN (${inList})
+  const all = db.prepare(`SELECT id, slug, title FROM blog_posts WHERE status = 'published' AND ${NOT_A_PAGE} AND journey_id IN (${inList})
     ORDER BY COALESCE(post_date, '') ASC, published_at ASC`).all(...journeyIds) as { id: string; slug: string; title: string }[];
   const i = all.findIndex(p => p.id === row.id);
   const { own_entry_id: _own, add_to_journey: _add, ...post } = fullPost(row);

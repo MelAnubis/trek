@@ -24,6 +24,8 @@ function panel(overrides = {}) {
     ],
     scheduled: [],
     drafts: [],
+    pages: [],
+    page_candidates: [],
     candidates: [{ id: 3, title: 'Viaje privado', owner: 'ana' }],
     journals: [{ id: 9, title: 'Diario', owner: 'ana', site_journal: false, published_posts: 2 }],
     stories: [],
@@ -50,6 +52,9 @@ beforeEach(() => {
     http.put('/api/site/admin/routes/order', record),
     http.put('/api/site/admin/routes/:id/public-version', record),
     http.put('/api/site/admin/routes/:id/state', record),
+    http.put('/api/site/admin/pages/order', record),
+    http.put('/api/site/admin/pages/:id', record),
+    http.delete('/api/site/admin/pages/:id', ({ request }) => { calls.push({ url: new URL(request.url).pathname, body: null }); return HttpResponse.json({ ok: true }) }),
     http.put('/api/site/admin/routes/:id', record),
     http.put('/api/site/admin/hero', record),
     http.put('/api/site/admin/texts', record),
@@ -147,6 +152,38 @@ describe('SitePublicPanel', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: /Publicar otro viaje|Publish another trip/ }), '3')
     await user.click(screen.getByRole('button', { name: /Como borrador|As a draft/ }))
     await waitFor(() => expect(calls).toContainEqual({ url: '/api/site/admin/routes/3/state', body: { state: 'draft' } }))
+  })
+
+  it('FE-ADMIN-SITE-007: pages — turn a post into a page with an address from its title, take one out of the menu, reorder, remove; links to write it in the blog', async () => {
+    const user = userEvent.setup()
+    server.use(http.get('/api/site/admin', () => HttpResponse.json(panel({
+      pages: [
+        { post_id: 'p1', slug: 'quienes-somos', in_menu: true, title: 'Quiénes somos', status: 'published', journey_id: 8, journey_title: 'Web' },
+        { post_id: 'p2', slug: 'contacto', in_menu: true, title: 'Contacto', status: 'draft', journey_id: 8, journey_title: 'Web' },
+      ],
+      page_candidates: [{ post_id: 'p3', title: 'Cómo funciona', status: 'published', journey_id: 8, journey_title: 'Web' }],
+    }))))
+    render(<SitePublicPanel />)
+    const rows = await screen.findAllByTestId('site-admin-page')
+    expect(within(rows[0]).getByRole('link', { name: /Escribir en el blog|Write in the blog/ })).toHaveAttribute('href', '/journey/8/blog/p1')
+    expect(within(rows[0]).getByRole('link', { name: /^(Ver|View)/ })).toHaveAttribute('href', '/paginas/quienes-somos')
+    // Sin publicar: no hay enlace a la web.
+    expect(within(rows[1]).queryByRole('link', { name: /^(Ver|View)/ })).toBeNull()
+    expect(within(rows[1]).getByText(/Sin publicar|Not published/)).toBeInTheDocument()
+
+    await user.click(within(rows[0]).getByRole('checkbox', { name: /En el menú|In the menu/ }))
+    await waitFor(() => expect(calls).toContainEqual({ url: '/api/site/admin/pages/p1', body: { in_menu: false } }))
+    await user.click(within(rows[0]).getByRole('button', { name: /Bajar|Move down/ }))
+    await waitFor(() => expect(calls).toContainEqual({ url: '/api/site/admin/pages/order', body: { ids: ['p2', 'p1'] } }))
+    await user.click(within(rows[1]).getByRole('button', { name: /^(Quitar|Remove)$/ }))
+    await waitFor(() => expect(calls).toContainEqual({ url: '/api/site/admin/pages/p2', body: null }))
+
+    await user.selectOptions(screen.getByRole('combobox', { name: /Convertir un post en página|Turn a post into a page/ }), 'p3')
+    const section = screen.getByRole('region', { name: /^(Páginas|Pages)$/ })
+    const slug = within(section).getAllByRole('textbox', { name: /Dirección de la página|Page address/ }).at(-1)!
+    expect(slug).toHaveValue('como-funciona')
+    await user.click(within(section).getByRole('button', { name: /Hacer página|Make it a page/ }))
+    await waitFor(() => expect(calls).toContainEqual({ url: '/api/site/admin/pages/p3', body: { slug: 'como-funciona' } }))
   })
 
   it('FE-ADMIN-SITE-004: texts show the saved value, the usual one as placeholder, and save together', async () => {

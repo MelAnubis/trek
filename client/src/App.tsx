@@ -21,7 +21,7 @@ const JourneyStudioPage = lazy(() => import('./pages/JourneyStudioPage'))
 import JourneyPublicPage from './pages/JourneyPublicPage'
 import JourneyBlogPage from './pages/JourneyBlogPage'
 import BlogPublicPage from './pages/BlogPublicPage'
-import { SiteHomePage, SiteRoutePage, SiteStoryPage } from './site/SitePages'
+import { SiteHomePage, SitePagePage, SiteRoutePage, SiteStoryPage } from './site/SitePages'
 import SharedTripPage from './pages/SharedTripPage'
 import LiveLocationPage from './pages/LiveLocationPage'
 import TrackingPage from './pages/TrackingPage'
@@ -223,6 +223,7 @@ export default function App() {
         <Route path="/rutas/:id" element={<SiteRoutePage />} />
         <Route path="/rutas/:id/vista-previa" element={<SiteRoutePage preview />} />
         <Route path="/relatos/:slug" element={<SiteStoryPage />} />
+        <Route path="/paginas/:slug" element={<SitePagePage />} />
         <Route path="/shared/:token" element={<SharedTripPage />} />
         <Route path="/live/:token" element={<LiveLocationPage />} />
         <Route path="/public/journey/:token" element={<JourneyPublicPage />} />

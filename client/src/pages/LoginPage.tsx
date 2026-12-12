@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { useSettingsStore } from '../store/settingsStore'
 import { SUPPORTED_LANGUAGES, useTranslation, detectBrowserLanguage } from '../i18n'
 import { authApi, configApi } from '../api/client'
 import { hasStoredLanguage } from '../store/settingsStore'
 import { getApiErrorMessage } from '../types'
-import { Plane, Eye, EyeOff, Mail, Lock, MapPin, Calendar, Package, User, Globe, Zap, Users, Wallet, Map, CheckSquare, BookMarked, FolderOpen, Route, Shield, KeyRound, ChevronDown, Fingerprint } from 'lucide-react'
+import { ArrowLeft, Plane, Eye, EyeOff, Mail, Lock, MapPin, Calendar, Package, User, Globe, Zap, Users, Wallet, Map, CheckSquare, BookMarked, FolderOpen, Route, Shield, KeyRound, ChevronDown, Fingerprint } from 'lucide-react'
 import { startAuthentication } from '@simplewebauthn/browser'
 
 interface AppConfig {
@@ -409,6 +409,14 @@ export default function LoginPage(): React.ReactElement {
 
   return (
     <div className="!min-h-[100vh] !flex !relative" style={{ fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif" }}>
+
+      {/* Back to the public site (#ESTODOBAJADA) */}
+      <Link
+        to="/"
+        className="!absolute !top-[16px] !left-[16px] !z-[10] !inline-flex !items-center !gap-[6px] !px-[12px] !py-[6px] !rounded-full !text-[13px] !font-medium !text-[#111111] !bg-white/90 hover:!bg-white !shadow-[0_1px_3px_rgba(0,0,0,0.15)] !no-underline"
+      >
+        <ArrowLeft size={14} />{t('login.backToSite')}
+      </Link>
 
       {/* Language dropdown */}
       <div className="!absolute !top-[16px] !right-[16px] !z-[10]">

@@ -32,9 +32,12 @@ export interface SiteStage {
 /** Texts an admin rewrote in «Sitio público»: language → key (without «site.») → text. */
 export type SiteTexts = Partial<Record<string, Partial<Record<string, string>>>>
 export type SiteHero = { kind: 'route'; id: number } | { kind: 'story'; id: string }
-export interface SiteRouteDetail extends SiteRoute { stages: SiteStage[]; extra_lines: [number, number][][]; gpx: boolean; texts?: SiteTexts }
-export interface SiteHome { routes: SiteRoute[]; stories: ServerPostSummary[]; registration: boolean; hero?: SiteHero | null; texts?: SiteTexts }
-interface StoryPage { post: ServerPost; prev: { slug: string; title: string } | null; next: { slug: string; title: string } | null; texts?: SiteTexts }
+/** Free pages an admin put in the menu, in order. */
+export type SiteMenu = { slug: string; title: string }[]
+export interface SiteRouteDetail extends SiteRoute { stages: SiteStage[]; extra_lines: [number, number][][]; gpx: boolean; texts?: SiteTexts; menu?: SiteMenu }
+export interface SiteHome { routes: SiteRoute[]; stories: ServerPostSummary[]; registration: boolean; hero?: SiteHero | null; texts?: SiteTexts; menu?: SiteMenu }
+interface StoryPage { post: ServerPost; prev: { slug: string; title: string } | null; next: { slug: string; title: string } | null; texts?: SiteTexts; menu?: SiteMenu }
+interface FreePage { post: ServerPost; slug: string; texts?: SiteTexts; menu?: SiteMenu }
 
 /** A route's page: its readable address if it has one, its number otherwise. */
 export const routePath = (r: { id: number; slug?: string | null }) => `/rutas/${r.slug || r.id}`
@@ -77,7 +80,7 @@ function Sticker({ size = 13 }: { size?: number }) {
 
 // ── Layout ──────────────────────────────────────────────────────────────────
 
-function SiteShell({ children, registration, texts }: { children: React.ReactNode; registration?: boolean; texts?: SiteTexts }) {
+function SiteShell({ children, registration, texts, menu }: { children: React.ReactNode; registration?: boolean; texts?: SiteTexts; menu?: SiteMenu }) {
   const { t } = useTranslation()
   const st = useSiteText(texts)
   const authed = useAuthStore(s => s.isAuthenticated)
@@ -93,6 +96,7 @@ function SiteShell({ children, registration, texts }: { children: React.ReactNod
           <nav className="hidden sm:flex items-center gap-1 text-[13px] font-medium text-zinc-600" aria-label={t('site.nav')}>
             <Link to={`${home}#rutas`} className="px-2.5 py-1.5 rounded-lg hover:bg-zinc-100 hover:text-[#111111]">{t('site.routes')}</Link>
             <Link to={`${home}#relatos`} className="px-2.5 py-1.5 rounded-lg hover:bg-zinc-100 hover:text-[#111111]">{t('site.stories')}</Link>
+            {menu?.map(m => <Link key={m.slug} to={`/paginas/${m.slug}`} className="px-2.5 py-1.5 rounded-lg hover:bg-zinc-100 hover:text-[#111111]">{m.title}</Link>)}
           </nav>
           <div className="flex-1" />
           {authed ? (
@@ -109,6 +113,11 @@ function SiteShell({ children, registration, texts }: { children: React.ReactNod
       <footer className="border-t border-zinc-200 mt-20">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-10 flex flex-col sm:flex-row items-start sm:items-center gap-4 justify-between">
           <div className="flex items-center gap-3"><Sticker size={12} /><span className="text-[12px] text-zinc-500">{t('blog.public.footer')}</span></div>
+          {menu && menu.length > 0 && (
+            <nav className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-zinc-600" aria-label={t('site.pagesNav')} data-testid="site-footer-pages">
+              {menu.map(m => <Link key={m.slug} to={`/paginas/${m.slug}`} className="hover:text-[#111111] hover:underline">{m.title}</Link>)}
+            </nav>
+          )}
           <span className="text-[12px] text-zinc-400">{st('footerNote')}</span>
         </div>
       </footer>
@@ -144,7 +153,7 @@ export function SiteHomePage() {
   if (error) return <SiteShell><Empty text={t('site.unavailable')} /></SiteShell>
   if (!data) return <SiteShell><div className="h-[80vh]" /></SiteShell>
   return (
-    <SiteShell registration={data.registration} texts={data.texts}>
+    <SiteShell registration={data.registration} texts={data.texts} menu={data.menu}>
       <Hero data={data} />
       <RoutesSection routes={data.routes} texts={data.texts} />
       <StoriesSection stories={data.stories} texts={data.texts} />
@@ -365,7 +374,7 @@ export function SiteRoutePage({ preview = false }: { preview?: boolean } = {}) {
 
   const pv = data.preview
   return (
-    <SiteShell registration={registration} texts={data.texts}>
+    <SiteShell registration={registration} texts={data.texts} menu={data.menu}>
       {pv && (
         <div role="status" data-testid="site-preview-banner" className="bg-amber-300 text-[#111111] text-[13px] font-semibold">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -484,6 +493,35 @@ function GpxBox({ id, path, available, authed, registration }: { id: number; pat
   )
 }
 
+// ── Free page ───────────────────────────────────────────────────────────────
+
+/** A page an admin made from a blog post («Quiénes somos», «Contacto»…): no date, no author, no prev/next. */
+export function SitePagePage() {
+  const { slug } = useParams()
+  const { t } = useTranslation()
+  const { data, error } = useJson<FreePage>(`/api/site/pages/${encodeURIComponent(slug || '')}`)
+  useEffect(() => { if (data) { document.title = `${data.post.title} · #ESTODOBAJADA`; window.scrollTo(0, 0) } }, [data])
+  if (error) return <SiteShell><Empty text={t('site.pageNotFound')} /></SiteShell>
+  if (!data) return <SiteShell><div className="h-[80vh]" /></SiteShell>
+  const { post } = data
+  const coverInline = post.blocks.some(b => b.type === 'photo' && b.photo.photoId === post.cover_photo_id)
+  return (
+    <SiteShell texts={data.texts} menu={data.menu}>
+      {post.cover_photo_id && !coverInline && (
+        <div className="h-[48vh] min-h-[280px] max-h-[600px] bg-[#111111] overflow-hidden">
+          <img src={sitePhoto(post.cover_photo_id, 'original')} alt="" className="w-full h-full object-cover" />
+        </div>
+      )}
+      <article className="max-w-[720px] mx-auto px-5 pt-12 pb-10" data-testid="site-page">
+        <h1 className="text-[38px] sm:text-[56px] font-extrabold tracking-[-0.035em] leading-[0.98]">{post.title}</h1>
+        <div className="mt-10">
+          <BlogPostView blocks={post.blocks} ctx={{ photoBase: PHOTO_BASE, maps: post.maps, entries: post.entries }} isPublic />
+        </div>
+      </article>
+    </SiteShell>
+  )
+}
+
 // ── Story ───────────────────────────────────────────────────────────────────
 
 export function SiteStoryPage() {
@@ -498,7 +536,7 @@ export function SiteStoryPage() {
   const { post, prev, next } = data
   const coverInline = post.blocks.some(b => b.type === 'photo' && b.photo.photoId === post.cover_photo_id)
   return (
-    <SiteShell texts={data.texts}>
+    <SiteShell texts={data.texts} menu={data.menu}>
       {post.cover_photo_id && !coverInline && (
         <div className="h-[56vh] min-h-[320px] max-h-[680px] bg-[#111111] overflow-hidden">
           <img src={sitePhoto(post.cover_photo_id, 'original')} alt="" className="w-full h-full object-cover" />
