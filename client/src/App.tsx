@@ -221,6 +221,7 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/explora" element={<SiteHomePage />} />
         <Route path="/rutas/:id" element={<SiteRoutePage />} />
+        <Route path="/rutas/:id/vista-previa" element={<SiteRoutePage preview />} />
         <Route path="/relatos/:slug" element={<SiteStoryPage />} />
         <Route path="/shared/:token" element={<SharedTripPage />} />
         <Route path="/live/:token" element={<LiveLocationPage />} />

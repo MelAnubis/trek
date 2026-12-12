@@ -111,6 +111,19 @@ describe('Site pages', () => {
     expect(screen.getByTestId('site-gpx').querySelector('a[href="/api/site/routes/7/gpx"]')).not.toBeNull()
   })
 
+  it('FE-SITE-012: the admin preview shows a draft under a banner, keeps the preview address and offers no GPX', async () => {
+    const detail = { ...route, slug: 'en-preparacion', extra_lines: [], gpx: true, stages: [], preview: { state: 'draft', publish_at: null } }
+    server.use(
+      http.get('/api/site/admin/routes/7/preview', () => HttpResponse.json(detail)),
+      http.get('/api/site', () => HttpResponse.json({ routes: [], stories: [], registration: true })),
+    )
+    useAuthStore.setState({ isAuthenticated: true })
+    render(<Routes><Route path="/rutas/:id/vista-previa" element={<SiteRoutePage preview />} /></Routes>, { initialEntries: ['/rutas/7/vista-previa'] })
+    expect(await screen.findByRole('heading', { level: 1, name: route.title })).toBeInTheDocument()
+    expect(screen.getByTestId('site-preview-banner')).toHaveTextContent(/Borrador|Draft/)
+    expect(screen.queryByTestId('site-gpx')).toBeNull()
+  })
+
   it('FE-SITE-006: a story renders with photos from the public site route; a missing one says so', async () => {
     server.use(
       http.get('/api/site/stories/todo-bajada', () => HttpResponse.json({ post: { ...story, blocks: [{ id: 'p', type: 'paragraph', text: 'Salimos **pronto**.' }, { id: 'f', type: 'photo', photo: { galleryId: 1, photoId: 9 }, layout: 'wide' }], entry_ids: [], entries: [], maps: {} }, prev: null, next: null })),
