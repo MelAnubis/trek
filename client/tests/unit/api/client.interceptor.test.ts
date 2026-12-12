@@ -76,6 +76,7 @@ describe('FE-CLIENT-INTERCEPTOR: 401 AUTH_REQUIRED redirect allowlist', () => {
       expect(isAuthPublicPath('/explora')).toBe(true)
       expect(isAuthPublicPath('/rutas/7')).toBe(true)
       expect(isAuthPublicPath('/relatos/todo-bajada')).toBe(true)
+      expect(isAuthPublicPath('/paginas/quienes-somos')).toBe(true)
       expect(isAuthPublicPath('/rutas')).toBe(false)
     })
   })

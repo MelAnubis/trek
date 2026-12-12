@@ -1,13 +1,13 @@
 // FE-SITE-001 … — zona pública #ESTODOBAJADA
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { Routes, Route } from 'react-router-dom'
-import { render, screen, waitFor } from '../../tests/helpers/render'
+import { render, screen, waitFor, within } from '../../tests/helpers/render'
 import { server } from '../../tests/helpers/msw/server'
 import { http, HttpResponse } from 'msw'
 import { useAuthStore } from '../store/authStore'
 import { resetAllStores } from '../../tests/helpers/store'
 import { biggestClimb, profilePaths } from './profile'
-import { SiteHomePage, SiteRoutePage, SiteStoryPage } from './SitePages'
+import { SiteHomePage, SitePagePage, SiteRoutePage, SiteStoryPage } from './SitePages'
 
 vi.mock('../components/Journey/JourneyMap', () => ({ default: (p: { trail: unknown[]; entries: unknown[] }) => <div data-testid="map" data-trail={p.trail.length} data-entries={p.entries.length} /> }))
 
@@ -109,6 +109,24 @@ describe('Site pages', () => {
     render(ui, { initialEntries: ['/rutas/7'] })
     await screen.findByRole('heading', { level: 1, name: route.title })
     expect(screen.getByTestId('site-gpx').querySelector('a[href="/api/site/routes/7/gpx"]')).not.toBeNull()
+  })
+
+  it('FE-SITE-013: a free page renders its blocks, and the menu pages show in the header and footer; a missing one says so', async () => {
+    const menu = [{ slug: 'quienes-somos', title: 'Quiénes somos' }, { slug: 'contacto', title: 'Contacto' }]
+    server.use(
+      http.get('/api/site/pages/quienes-somos', () => HttpResponse.json({ slug: 'quienes-somos', menu, post: { ...story, title: 'Quiénes somos', blocks: [{ id: 'p', type: 'paragraph', text: 'Somos **ciclistas**.' }], entry_ids: [], entries: [], maps: {} } })),
+      http.get('/api/site/pages/nope', () => new HttpResponse(null, { status: 404 })),
+    )
+    const ui = (p: string) => render(<Routes><Route path="/paginas/:slug" element={<SitePagePage />} /></Routes>, { initialEntries: [p] })
+    const { unmount } = ui('/paginas/quienes-somos')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Quiénes somos' })).toBeInTheDocument()
+    expect(screen.getByTestId('site-page')).toHaveTextContent('Somos ciclistas.')
+    const footer = screen.getByTestId('site-footer-pages')
+    expect(within(footer).getByRole('link', { name: 'Contacto' })).toHaveAttribute('href', '/paginas/contacto')
+    expect(screen.getAllByRole('link', { name: 'Quiénes somos' }).length).toBe(2)
+    unmount()
+    ui('/paginas/nope')
+    expect(await screen.findByText(/no existe|doesn't exist/)).toBeInTheDocument()
   })
 
   it('FE-SITE-012: the admin preview shows a draft under a banner, keeps the preview address and offers no GPX', async () => {

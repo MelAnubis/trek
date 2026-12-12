@@ -12,7 +12,7 @@ import App from './App'
 
 // ── Mock page components ───────────────────────────────────────────────────────
 vi.mock('./pages/LoginPage', () => ({ default: () => <div>Login</div> }))
-vi.mock('./site/SitePages', () => ({ SiteHomePage: () => <div>SiteHome</div>, SiteRoutePage: () => <div>SiteRoute</div>, SiteStoryPage: () => <div>SiteStory</div> }))
+vi.mock('./site/SitePages', () => ({ SiteHomePage: () => <div>SiteHome</div>, SiteRoutePage: () => <div>SiteRoute</div>, SiteStoryPage: () => <div>SiteStory</div>, SitePagePage: () => <div>SitePage</div> }))
 vi.mock('./pages/DashboardPage', () => ({ default: () => <div>Dashboard</div> }))
 vi.mock('./pages/TripPlannerPage', () => ({ default: () => <div>TripPlanner</div> }))
 vi.mock('./pages/FilesPage', () => ({ default: () => <div>Files</div> }))

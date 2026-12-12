@@ -10,7 +10,7 @@
  *   con el editor del blog de siempre.
  */
 import { db } from '../db/database';
-import { getSitePostsFor, getSitePost } from './blogService';
+import { getSitePostsFor, getSitePost, getSitePagePost } from './blogService';
 
 /**
  * A public trip as the site shows it: `title`, `description` and
@@ -154,7 +154,7 @@ export function clearSiteCache(): void { cache.clear(); }
 export function getSiteHome(allowRegistration: boolean) {
   const routes = cached('routes', () => tripRows('visible').map(summaryOf));
   const stories = getSitePostsFor(siteJournals());
-  return { routes, stories, registration: allowRegistration, hero: resolveHero(routes, stories), texts: getSiteTexts() };
+  return { routes, stories, registration: allowRegistration, hero: resolveHero(routes, stories), texts: getSiteTexts(), menu: siteMenu() };
 }
 
 /** A public route by its number or by its address (site_slug). */
@@ -162,7 +162,7 @@ export function getSiteRoute(idOrSlug: string | number) {
   const id = publicTripId(idOrSlug);
   if (id == null) return null;
   const route = cached(`route:${id}`, () => buildRoute('visible', id));
-  return route ? { ...route, texts: getSiteTexts() } : null;
+  return route ? { ...route, texts: getSiteTexts(), menu: siteMenu() } : null;
 }
 
 /**
@@ -177,7 +177,7 @@ export function getSiteRoutePreview(idOrSlug: string | number) {
   const route = buildRoute('any', id);
   if (!route) return null;
   const t = db.prepare('SELECT is_public, site_draft, site_publish_at FROM trips WHERE id = ?').get(id) as { is_public: number; site_draft: number; site_publish_at: number | null };
-  return { ...route, texts: getSiteTexts(), preview: { state: stateOf(t), publish_at: t.site_publish_at } };
+  return { ...route, texts: getSiteTexts(), menu: siteMenu(), preview: { state: stateOf(t), publish_at: t.site_publish_at } };
 }
 
 /** The trip behind a public number or address; null unless it is on the site now. */
@@ -229,10 +229,13 @@ export function siteJournals(): number[] {
 
 export function getSiteStory(slug: string) {
   const story = getSitePost(siteJournals(), slug);
-  return story ? { ...story, texts: getSiteTexts() } : null;
+  return story ? { ...story, texts: getSiteTexts(), menu: siteMenu() } : null;
 }
 
-/** A photo can be served publicly only if it belongs to a site journal. */
+/**
+ * A photo can be served publicly only if it belongs to a site journal, or a
+ * published page shows it (just those photos: the rest of that journey stays private).
+ */
 export function sitePhotoOwner(photoId: number): number | null {
   const row = db.prepare(`
     SELECT tkp.owner_id, j.user_id
@@ -241,7 +244,97 @@ export function sitePhotoOwner(photoId: number): number | null {
     JOIN trek_photos tkp ON tkp.id = gp.photo_id
     WHERE gp.photo_id = ? LIMIT 1
   `).get(photoId) as { owner_id: number | null; user_id: number } | undefined;
-  return row ? (row.owner_id || row.user_id) : null;
+  if (row) return row.owner_id || row.user_id;
+  if (!pagePhotoIds().has(photoId)) return null;
+  const page = db.prepare(`
+    SELECT tkp.owner_id, j.user_id
+    FROM journey_photos gp
+    JOIN journeys j ON j.id = gp.journey_id
+    JOIN trek_photos tkp ON tkp.id = gp.photo_id
+    WHERE gp.photo_id = ? AND gp.journey_id IN (
+      SELECT bp.journey_id FROM site_pages sp JOIN blog_posts bp ON bp.id = sp.post_id WHERE bp.status = 'published'
+    ) LIMIT 1
+  `).get(photoId) as { owner_id: number | null; user_id: number } | undefined;
+  return page ? (page.owner_id || page.user_id) : null;
+}
+
+// ── Páginas libres ──────────────────────────────────────────────────────────
+//
+// Un post del blog que un admin convierte en página del sitio (site_pages).
+// Sale en /paginas/<slug> mientras el post esté publicado.
+
+const PAGE_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** The pages in the site's menu, in order: only published ones. */
+export function siteMenu(): { slug: string; title: string }[] {
+  return cached('menu', () => db.prepare(`
+    SELECT sp.slug, bp.title FROM site_pages sp JOIN blog_posts bp ON bp.id = sp.post_id
+    WHERE sp.in_menu = 1 AND bp.status = 'published'
+    ORDER BY sp.sort_order, sp.created_at
+  `).all() as { slug: string; title: string }[]);
+}
+
+/** Every photo a published page shows. */
+function pagePhotoIds(): Set<number> {
+  return cached('pagePhotos', () => {
+    const ids = new Set<number>();
+    const posts = db.prepare(`SELECT sp.post_id FROM site_pages sp JOIN blog_posts bp ON bp.id = sp.post_id WHERE bp.status = 'published'`).all() as { post_id: string }[];
+    for (const p of posts) for (const id of getSitePagePost(p.post_id)?.photoIds ?? []) ids.add(id);
+    return ids;
+  });
+}
+
+export function getSitePage(slug: string) {
+  const row = db.prepare('SELECT post_id FROM site_pages WHERE slug = ?').get(slug.toLowerCase()) as { post_id: string } | undefined;
+  if (!row) return null;
+  const page = cached(`page:${row.post_id}`, () => getSitePagePost(row.post_id));
+  return page ? { post: page.post, slug: slug.toLowerCase(), texts: getSiteTexts(), menu: siteMenu() } : null;
+}
+
+type PageError = { error: string; field?: string; status: number };
+
+function checkPageSlug(raw: unknown, postId: string): { slug: string } | PageError {
+  const slug = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (slug.length < 3 || slug.length > 80 || !PAGE_SLUG_RE.test(slug) || /^\d+$/.test(slug)) {
+    return { error: 'The address must be 3 to 80 lowercase letters, numbers and hyphens', field: 'slug', status: 400 };
+  }
+  if (db.prepare('SELECT 1 FROM site_pages WHERE slug = ? AND post_id != ?').get(slug, postId)) {
+    return { error: 'Another page already uses this address', field: 'slug', status: 409 };
+  }
+  return { slug };
+}
+
+/** Makes a post a page, or changes its address or whether it is in the menu. */
+export function setSitePage(postId: string, input: { slug?: unknown; in_menu?: unknown }): { ok: true; slug: string; in_menu: boolean } | PageError {
+  if (!db.prepare('SELECT 1 FROM blog_posts WHERE id = ?').get(postId)) return { error: 'Not found', status: 404 };
+  const current = db.prepare('SELECT slug, in_menu FROM site_pages WHERE post_id = ?').get(postId) as { slug: string; in_menu: number } | undefined;
+  let slug = current?.slug;
+  if (input.slug !== undefined || !current) {
+    const r = checkPageSlug(input.slug, postId);
+    if ('error' in r) return r;
+    slug = r.slug;
+  }
+  const inMenu = input.in_menu !== undefined ? input.in_menu === true : current ? current.in_menu === 1 : true;
+  if (current) {
+    db.prepare('UPDATE site_pages SET slug = ?, in_menu = ? WHERE post_id = ?').run(slug, inMenu ? 1 : 0, postId);
+  } else {
+    const last = (db.prepare('SELECT COALESCE(MAX(sort_order), 0) AS m FROM site_pages').get() as { m: number }).m;
+    db.prepare('INSERT INTO site_pages (post_id, slug, in_menu, sort_order, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run(postId, slug, inMenu ? 1 : 0, last + 1, Date.now());
+  }
+  return { ok: true, slug: slug!, in_menu: inMenu };
+}
+
+/** The post goes back to being an ordinary post (a story, if its journey feeds «Relatos»). */
+export function removeSitePage(postId: string): boolean {
+  return db.prepare('DELETE FROM site_pages WHERE post_id = ?').run(postId).changes > 0;
+}
+
+export function setSitePageOrder(ids: unknown): boolean {
+  if (!Array.isArray(ids) || !ids.every(i => typeof i === 'string' && i.length > 0 && i.length < 100)) return false;
+  const set = db.prepare('UPDATE site_pages SET sort_order = ? WHERE post_id = ?');
+  db.transaction(() => (ids as string[]).forEach((id, i) => set.run(i + 1, id)))();
+  return true;
 }
 
 /** Only an admin marks a journey as the source of the public stories. */
@@ -484,10 +577,23 @@ export function getSiteAdmin() {
   const stories = getSitePostsFor(siteJournals()).map(s => ({
     id: s.id, slug: s.slug, title: s.title, post_date: s.post_date, cover_photo_id: s.cover_photo_id, journey_id: s.journey_id,
   }));
+  const pages = db.prepare(`
+    SELECT sp.post_id, sp.slug, sp.in_menu, bp.title, bp.status, bp.journey_id, j.title AS journey_title
+    FROM site_pages sp JOIN blog_posts bp ON bp.id = sp.post_id JOIN journeys j ON j.id = bp.journey_id
+    ORDER BY sp.sort_order, sp.created_at
+  `).all() as { post_id: string; slug: string; in_menu: number; title: string; status: string; journey_id: number; journey_title: string }[];
+  const pageCandidates = db.prepare(`
+    SELECT bp.id AS post_id, bp.title, bp.status, bp.journey_id, j.title AS journey_title
+    FROM blog_posts bp JOIN journeys j ON j.id = bp.journey_id
+    WHERE bp.id NOT IN (SELECT post_id FROM site_pages)
+    ORDER BY bp.updated_at DESC LIMIT 300
+  `).all() as { post_id: string; title: string; status: string; journey_id: number; journey_title: string }[];
   return {
     routes,
     scheduled,
     drafts,
+    pages: pages.map(p => ({ ...p, in_menu: p.in_menu === 1 })),
+    page_candidates: pageCandidates,
     candidates,
     journals: journals.map(j => ({ ...j, site_journal: j.site_journal === 1 })),
     stories,

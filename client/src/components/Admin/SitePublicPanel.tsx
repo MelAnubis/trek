@@ -283,6 +283,8 @@ export default function SitePublicPanel() {
           )}
       </section>
 
+      <PagesCard data={data} busy={busy} run={run} />
+
       <TextsCard
         keys={data.text_keys}
         langs={data.text_langs}
@@ -392,6 +394,113 @@ function PublicVersionForm({ route, busy, onCancel, onSave }: {
         </button>
       </div>
     </form>
+  )
+}
+
+/**
+ * Páginas libres («Quiénes somos», «Contacto»…): un post del blog de una
+ * travesía, escrito con el editor de siempre, con su dirección en /paginas/ y
+ * su sitio en el menú de la web.
+ */
+function PagesCard({ data, busy, run }: { data: SiteAdmin; busy: boolean; run: (fn: () => Promise<unknown>, ok?: string) => Promise<void> }) {
+  const { t } = useTranslation()
+  const [addId, setAddId] = useState('')
+  const [addSlug, setAddSlug] = useState('')
+  const [editing, setEditing] = useState<string | null>(null)
+  const [slug, setSlug] = useState('')
+  const pages = data.pages
+  const move = (i: number, dir: -1 | 1) => {
+    const ids = pages.map(p => p.post_id)
+    const j = i + dir
+    if (j < 0 || j >= ids.length) return
+    ;[ids[i], ids[j]] = [ids[j], ids[i]]
+    run(() => siteApi.setPageOrder(ids))
+  }
+  const published = (status: string) => status === 'published'
+  return (
+    <section className={card} aria-labelledby="site-pages">
+      <h3 id="site-pages" className={`${h3} flex items-center gap-1.5`}><FileText size={14} />{t('admin.site.pages')}</h3>
+      <p className={hint}>{t('admin.site.pagesHint')}</p>
+      {pages.length === 0
+        ? <p className="text-sm text-slate-400 mt-4">{t('admin.site.noPages')}</p>
+        : (
+          <ol className="mt-4 divide-y divide-slate-100 border border-slate-100 rounded-lg">
+            {pages.map((p, i) => (
+              <li key={p.post_id} data-testid="site-admin-page">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
+                  <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${published(p.status) ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>
+                    {published(p.status) ? t('admin.site.pagePublished') : t('admin.site.pageNotPublished')}
+                  </span>
+                  <div className="flex-1 min-w-[160px]">
+                    <div className="text-sm font-medium text-slate-900 truncate">{p.title || t('admin.site.untitled')}</div>
+                    <div className="text-xs text-slate-500 truncate">/paginas/{p.slug} · {p.journey_title}</div>
+                  </div>
+                  <label className="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+                    <input type="checkbox" className="w-4 h-4 accent-black" checked={p.in_menu} disabled={busy}
+                      onChange={e => { const on = e.target.checked; run(() => siteApi.setPage(p.post_id, { in_menu: on }), t('admin.site.saved')) }} />
+                    {t('admin.site.inMenu')}
+                  </label>
+                  <button type="button" className={iconBtn} disabled={busy || i === 0} onClick={() => move(i, -1)} aria-label={t('admin.site.moveUp')} title={t('admin.site.moveUp')}><ArrowUp size={15} /></button>
+                  <button type="button" className={iconBtn} disabled={busy || i === pages.length - 1} onClick={() => move(i, 1)} aria-label={t('admin.site.moveDown')} title={t('admin.site.moveDown')}><ArrowDown size={15} /></button>
+                  <a href={`/journey/${p.journey_id}/blog/${p.post_id}`} target="_blank" rel="noopener noreferrer" className={iconBtn} aria-label={t('admin.site.writePage')} title={t('admin.site.writePage')}><Pencil size={15} /></a>
+                  {published(p.status) && <a href={`/paginas/${p.slug}`} target="_blank" rel="noopener noreferrer" className={iconBtn} aria-label={t('admin.site.view')} title={t('admin.site.view')}><ExternalLink size={15} /></a>}
+                  <button type="button" className={iconBtn} onClick={() => { setEditing(editing === p.post_id ? null : p.post_id); setSlug(p.slug) }} aria-expanded={editing === p.post_id} aria-label={t('admin.site.pageAddress')} title={t('admin.site.pageAddress')}>
+                    <span className="text-[11px] font-mono">/</span>
+                  </button>
+                  <button type="button" className={btn} disabled={busy} onClick={() => run(() => siteApi.removePage(p.post_id), t('admin.site.pageRemoved'))}>
+                    <X size={13} />{t('admin.site.removePage')}
+                  </button>
+                </div>
+                {editing === p.post_id && (
+                  <form className="mx-3 mb-3 p-3 bg-slate-50 border border-slate-200 rounded-lg flex flex-wrap items-end gap-2" aria-label={t('admin.site.pageAddress')}
+                    onSubmit={e => { e.preventDefault(); run(async () => { await siteApi.setPage(p.post_id, { slug }); setEditing(null) }, t('admin.site.saved')) }}>
+                    <label className="flex-1 min-w-[200px]">
+                      <span className="block text-xs font-semibold text-slate-700 mb-1">{t('admin.site.pageAddress')}</span>
+                      <span className="flex items-center gap-2"><span className="text-sm text-slate-500">/paginas/</span>
+                        <input type="text" value={slug} onChange={e => setSlug(e.target.value)} maxLength={80} className={`${field} border-slate-200`} /></span>
+                    </label>
+                    <button type="button" className={btn} disabled={busy} onClick={() => setEditing(null)}>{t('common.cancel')}</button>
+                    <button type="submit" className={btnDark} disabled={busy || !slug.trim()}><Save size={14} />{t('common.save')}</button>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
+      {data.page_candidates.length > 0 && (
+        <div className="mt-4 flex flex-col sm:flex-row gap-2">
+          <select
+            value={addId}
+            onChange={e => {
+              setAddId(e.target.value)
+              const c = data.page_candidates.find(x => x.post_id === e.target.value)
+              setAddSlug(c ? slugify(c.title) : '')
+            }}
+            className="flex-1 min-w-0 px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white"
+            aria-label={t('admin.site.addPage')}
+          >
+            <option value="">{t('admin.site.addPagePlaceholder')}</option>
+            {data.page_candidates.map(c => (
+              <option key={c.post_id} value={c.post_id}>
+                {(c.title || t('admin.site.untitled'))} — {c.journey_title}{published(c.status) ? '' : ` (${t('admin.site.pageNotPublished').toLowerCase()})`}
+              </option>
+            ))}
+          </select>
+          <div className="flex items-center gap-1.5 sm:w-[260px]">
+            <span className="text-sm text-slate-500 shrink-0">/paginas/</span>
+            <input type="text" value={addSlug} onChange={e => setAddSlug(e.target.value)} maxLength={80} aria-label={t('admin.site.pageAddress')} className={`${field} border-slate-200`} />
+          </div>
+          <button
+            type="button"
+            className={btn}
+            disabled={busy || !addId || !addSlug.trim()}
+            onClick={() => { const id = addId; const s = addSlug; run(async () => { await siteApi.setPage(id, { slug: s }); setAddId(''); setAddSlug('') }, t('admin.site.pageAdded')) }}
+          >
+            <Plus size={13} />{t('admin.site.makePage')}
+          </button>
+        </div>
+      )}
+    </section>
   )
 }
 

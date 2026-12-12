@@ -428,6 +428,77 @@ describe('Panel «Sitio público» (admin)', () => {
     expect((await request(app).get('/api/site')).body.routes.map((r: any) => r.id)).toEqual([t.id]);
   });
 
+  it('SITE-PAGE-001 — a post becomes a page at its address, in the menu in order, only while published; only its own photos go public; it stops being a story', async () => {
+    const { user: admin } = createAdmin(testDb);
+    const j = createJourney(testDb, admin.id);
+    testDb.prepare('UPDATE journeys SET site_journal = 1 WHERE id = ?').run(j.id);
+    const shown = galleryPhoto(j.id, admin.id);
+    const other = galleryPhoto(j.id, admin.id);
+    testDb.prepare('UPDATE journeys SET site_journal = 0 WHERE id = ?').run(j.id);
+    const post = (id: string, b: object) => request(app).put(`/api/journeys/${j.id}/blog/posts/${id}`).set('Cookie', authCookie(admin.id)).send(b);
+    const A = 'c0ffee00-0000-4000-8000-0000000000a1';
+    const B = 'c0ffee00-0000-4000-8000-0000000000b2';
+    expect((await post(A, { title: 'Quiénes somos', status: 'published', blocks: [{ id: 'p', type: 'photo', photo: shown, layout: 'full' }, { id: 't', type: 'paragraph', text: 'Somos ciclistas.' }] })).status).toBe(201);
+    expect((await post(B, { title: 'Contacto', status: 'draft', blocks: [] })).status).toBe(201);
+    const put = (id: string, body: object) => request(app).put(`/api/site/admin/pages/${id}`).set('Cookie', authCookie(admin.id)).send(body);
+
+    // Candidatos en el panel
+    let panel = (await request(app).get('/api/site/admin').set('Cookie', authCookie(admin.id))).body;
+    expect(panel.page_candidates.map((p: any) => p.post_id)).toEqual(expect.arrayContaining([A, B]));
+
+    expect((await put(A, { slug: 'Quienes-Somos' })).body).toEqual({ ok: true, slug: 'quienes-somos', in_menu: true });
+    expect((await put(B, { slug: 'contacto' })).status).toBe(200);
+    for (const slug of ['quienes-somos', '123', 'ab', 'con espacios', '']) {
+      expect((await put(B, { slug })).status, String(slug)).toBe(slug === 'quienes-somos' ? 409 : 400);
+    }
+    expect((await put('no-existe', { slug: 'nada-de-nada' })).status).toBe(404);
+
+    // Publicada → en la web y en el menú; el borrador no.
+    clearSiteCache();
+    const page = await request(app).get('/api/site/pages/quienes-somos');
+    expect(page.status).toBe(200);
+    expect(page.body.post).toMatchObject({ title: 'Quiénes somos' });
+    expect(page.body.post.blocks[1].text).toBe('Somos ciclistas.');
+    expect(page.body.menu).toEqual([{ slug: 'quienes-somos', title: 'Quiénes somos' }]);
+    expect((await request(app).get('/api/site/pages/contacto')).status).toBe(404);
+    expect((await request(app).get('/api/site')).body.menu).toEqual([{ slug: 'quienes-somos', title: 'Quiénes somos' }]);
+
+    // Solo sus fotos se sirven; el resto de la travesía no.
+    expect(sitePhotoOwner(shown.photoId)).toBe(admin.id);
+    expect(sitePhotoOwner(other.photoId)).toBeNull();
+
+    // Publicar la segunda, ordenar, sacar del menú.
+    await post(B, { title: 'Contacto', status: 'published', blocks: [], base_version: 1 });
+    clearSiteCache();
+    expect((await request(app).get('/api/site')).body.menu.map((m: any) => m.slug)).toEqual(['quienes-somos', 'contacto']);
+    expect((await request(app).put('/api/site/admin/pages/order').set('Cookie', authCookie(admin.id)).send({ ids: [B, A] })).status).toBe(200);
+    expect((await request(app).get('/api/site')).body.menu.map((m: any) => m.slug)).toEqual(['contacto', 'quienes-somos']);
+    expect((await put(A, { in_menu: false })).body).toMatchObject({ slug: 'quienes-somos', in_menu: false });
+    expect((await request(app).get('/api/site')).body.menu.map((m: any) => m.slug)).toEqual(['contacto']);
+    expect((await request(app).get('/api/site/pages/quienes-somos')).status).toBe(200);
+
+    // Una página no es relato aunque su travesía alimente «Relatos».
+    testDb.prepare('UPDATE journeys SET site_journal = 1 WHERE id = ?').run(j.id);
+    clearSiteCache();
+    expect((await request(app).get('/api/site')).body.stories).toEqual([]);
+    expect((await request(app).get('/api/site/stories/quienes-somos')).status).toBe(404);
+
+    // Quitar la página: vuelve a ser relato.
+    expect((await request(app).delete(`/api/site/admin/pages/${A}`).set('Cookie', authCookie(admin.id))).status).toBe(200);
+    clearSiteCache();
+    expect((await request(app).get('/api/site/pages/quienes-somos')).status).toBe(404);
+    expect((await request(app).get('/api/site')).body.stories.map((s: any) => s.id)).toEqual([A]);
+    expect((await request(app).delete(`/api/site/admin/pages/${A}`).set('Cookie', authCookie(admin.id))).status).toBe(404);
+
+    panel = (await request(app).get('/api/site/admin').set('Cookie', authCookie(admin.id))).body;
+    expect(panel.pages).toMatchObject([{ post_id: B, slug: 'contacto', in_menu: true, title: 'Contacto', status: 'published', journey_id: j.id }]);
+
+    const { user } = createUser(testDb);
+    expect((await request(app).put(`/api/site/admin/pages/${B}`).set('Cookie', authCookie(user.id)).send({ slug: 'mia-mia' })).status).toBe(403);
+    expect((await request(app).delete(`/api/site/admin/pages/${B}`)).status).toBe(401);
+    expect((await request(app).put('/api/site/admin/pages/order').set('Cookie', authCookie(admin.id)).send({ ids: [1] })).status).toBe(400);
+  });
+
   it('SITE-ADM-005 — changes are written to the audit log', async () => {
     const { user: admin } = createAdmin(testDb);
     await request(app).put('/api/site/admin/texts').set('Cookie', authCookie(admin.id)).send({ texts: { es: { joinTitle: 'Hola' } } });

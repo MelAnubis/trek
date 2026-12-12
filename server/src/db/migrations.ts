@@ -3024,6 +3024,22 @@ function runMigrations(db: Database.Database): void {
       if (!col('site_draft')) db.exec('ALTER TABLE trips ADD COLUMN site_draft INTEGER NOT NULL DEFAULT 0');
       if (!col('site_publish_at')) db.exec('ALTER TABLE trips ADD COLUMN site_publish_at INTEGER');
     },
+    // Zona pública: páginas libres («Quiénes somos», «Contacto»…). Cada una es
+    // un post del blog de una travesía, escrito con el editor de siempre, que
+    // un admin convierte en página con su dirección (/paginas/<slug>) y decide
+    // si sale en el menú y en qué orden. Sale en la web mientras el post esté
+    // publicado; deja de ser relato mientras sea página.
+    () => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS site_pages (
+          post_id    TEXT PRIMARY KEY REFERENCES blog_posts(id) ON DELETE CASCADE,
+          slug       TEXT NOT NULL UNIQUE,
+          in_menu    INTEGER NOT NULL DEFAULT 1,
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          created_at INTEGER NOT NULL
+        )
+      `);
+    },
   ];
 
   if (currentVersion < migrations.length) {

@@ -7,6 +7,7 @@ import {
   getSiteHome, getSiteRoute, getSiteStory, isPublicTrip, sitePhotoOwner, setSiteJournal, clearSiteCache,
   getSiteAdmin, setSiteHero, setSiteRouteOrder, setSiteRoutePublic, setSiteTexts, setSiteRouteInfo, publicTripId,
   setSiteRouteState, getSiteRoutePreview,
+  getSitePage, setSitePage, removeSitePage, setSitePageOrder,
 } from '../services/siteService';
 import { buildTripGpx, gpxFilename } from '../services/tripGpxExport';
 import { streamPhoto } from '../services/memories/photoResolverService';
@@ -58,6 +59,13 @@ router.get('/routes/:id/gpx', authenticate, (req: Request, res: Response) => {
 router.get('/stories/:slug', (req: Request, res: Response) => {
   const data = getSiteStory(req.params.slug);
   if (!data) return res.status(404).json({ error: 'Not found' });
+  res.json(data);
+});
+
+router.get('/pages/:slug', (req: Request, res: Response) => {
+  const data = getSitePage(req.params.slug);
+  if (!data) return res.status(404).json({ error: 'Not found' });
+  res.set('Cache-Control', 'public, max-age=60');
   res.json(data);
 });
 
@@ -127,6 +135,29 @@ router.put('/admin/routes/:id', authenticate, adminOnly, (req: Request, res: Res
   clearSiteCache();
   audit(req, 'site.route_public', String(req.params.id), { on });
   res.json({ ok: true, public: on });
+});
+
+// Páginas libres: un post del blog con dirección propia en /paginas/<slug>.
+router.put('/admin/pages/order', authenticate, adminOnly, (req: Request, res: Response) => {
+  if (!setSitePageOrder(req.body?.ids)) return res.status(400).json({ error: 'ids must be a list of post ids' });
+  clearSiteCache();
+  audit(req, 'site.page_order', null, { ids: req.body.ids });
+  res.json({ ok: true });
+});
+
+router.put('/admin/pages/:postId', authenticate, adminOnly, (req: Request, res: Response) => {
+  const r = setSitePage(String(req.params.postId), req.body ?? {});
+  if ('error' in r) return res.status(r.status).json({ error: r.error, field: r.field });
+  clearSiteCache();
+  audit(req, 'site.page', String(req.params.postId), { slug: r.slug, in_menu: r.in_menu });
+  res.json(r);
+});
+
+router.delete('/admin/pages/:postId', authenticate, adminOnly, (req: Request, res: Response) => {
+  if (!removeSitePage(String(req.params.postId))) return res.status(404).json({ error: 'Not found' });
+  clearSiteCache();
+  audit(req, 'site.page_remove', String(req.params.postId), undefined);
+  res.json({ ok: true });
 });
 
 router.put('/admin/hero', authenticate, adminOnly, (req: Request, res: Response) => {

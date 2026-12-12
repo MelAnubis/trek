@@ -66,10 +66,10 @@ apiClient.interceptors.request.use(
 )
 
 export function isAuthPublicPath(pathname: string): boolean {
-  // '/', '/explora', /rutas/… and /relatos/… are the public site (#ESTODOBAJADA).
+  // '/', '/explora', /rutas/…, /relatos/… and /paginas/… are the public site (#ESTODOBAJADA).
   const publicPaths = ['/login', '/register', '/forgot-password', '/reset-password', '/', '/explora']
   // /live/… is a Tracking en vivo link: watched by people without an account.
-  const publicPrefixes = ['/shared/', '/public/', '/rutas/', '/relatos/', '/live/']
+  const publicPrefixes = ['/shared/', '/public/', '/rutas/', '/relatos/', '/paginas/', '/live/']
   return publicPaths.includes(pathname) || publicPrefixes.some((p) => pathname.startsWith(p))
 }
 
@@ -956,6 +956,11 @@ export const siteApi = {
     apiClient.put(`/site/admin/routes/${tripId}/state`, { state, at }).then(r => r.data),
   /** La página de una ruta tal como la verá el público, aunque sea borrador o programada. */
   previewRoute: (idOrSlug: string) => apiClient.get(`/site/admin/routes/${encodeURIComponent(idOrSlug)}/preview`).then(r => r.data),
+  /** Convierte un post en página (o cambia su dirección o si sale en el menú). */
+  setPage: (postId: string, body: { slug?: string; in_menu?: boolean }): Promise<{ ok: true; slug: string; in_menu: boolean }> =>
+    apiClient.put(`/site/admin/pages/${encodeURIComponent(postId)}`, body).then(r => r.data),
+  removePage: (postId: string) => apiClient.delete(`/site/admin/pages/${encodeURIComponent(postId)}`).then(r => r.data),
+  setPageOrder: (ids: string[]) => apiClient.put('/site/admin/pages/order', { ids }).then(r => r.data),
   setHero: (hero: string | null) => apiClient.put('/site/admin/hero', { hero }).then(r => r.data),
   setTexts: (texts: SiteTexts): Promise<{ ok: true; texts: SiteTexts }> => apiClient.put('/site/admin/texts', { texts }).then(r => r.data),
 }
@@ -981,6 +986,10 @@ export interface SiteAdmin {
   scheduled: SiteAdminRoute[]
   /** Preparándose: solo se ven en la vista previa. */
   drafts: SiteAdminRoute[]
+  /** Páginas libres, en el orden del menú. Salen en la web mientras su post esté publicado. */
+  pages: { post_id: string; slug: string; in_menu: boolean; title: string; status: string; journey_id: number; journey_title: string }[]
+  /** Posts que se pueden convertir en página, los últimos tocados primero. */
+  page_candidates: { post_id: string; title: string; status: string; journey_id: number; journey_title: string }[]
   candidates: { id: number; title: string; owner: string }[]
   journals: { id: number; title: string; owner: string; site_journal: boolean; published_posts: number }[]
   stories: { id: string; slug: string; title: string; post_date: string | null; cover_photo_id: number | null; journey_id: number }[]
