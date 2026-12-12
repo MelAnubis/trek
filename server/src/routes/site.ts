@@ -5,7 +5,7 @@ import { writeAudit, getClientIp } from '../services/auditLog';
 import type { AuthRequest } from '../types';
 import {
   getSiteHome, getSiteRoute, getSiteStory, isPublicTrip, sitePhotoOwner, setSiteJournal, clearSiteCache,
-  getSiteAdmin, setSiteHero, setSiteRouteOrder, setSiteRoutePublic, setSiteTexts,
+  getSiteAdmin, setSiteHero, setSiteRouteOrder, setSiteRoutePublic, setSiteTexts, setSiteRouteInfo, publicTripId,
 } from '../services/siteService';
 import { buildTripGpx, gpxFilename } from '../services/tripGpxExport';
 import { streamPhoto } from '../services/memories/photoResolverService';
@@ -37,7 +37,7 @@ router.get('/', (_req: Request, res: Response) => {
 });
 
 router.get('/routes/:id', (req: Request, res: Response) => {
-  const data = getSiteRoute(Number(req.params.id));
+  const data = getSiteRoute(req.params.id);
   if (!data) return res.status(404).json({ error: 'Not found' });
   res.set('Cache-Control', 'public, max-age=60');
   res.json(data);
@@ -45,9 +45,9 @@ router.get('/routes/:id', (req: Request, res: Response) => {
 
 // El GPX, solo con cuenta.
 router.get('/routes/:id/gpx', authenticate, (req: Request, res: Response) => {
-  const id = Number(req.params.id);
-  if (!isPublicTrip(id)) return res.status(404).json({ error: 'Not found' });
-  const out = buildTripGpx(id);
+  const id = publicTripId(req.params.id);
+  if (id == null || !isPublicTrip(id)) return res.status(404).json({ error: 'Not found' });
+  const out = buildTripGpx(id, { publicVersion: true });
   if (!out) return res.status(404).json({ error: 'Not found' });
   res.setHeader('Content-Type', 'application/gpx+xml; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${gpxFilename(out.title)}"`);
@@ -92,6 +92,15 @@ router.put('/admin/routes/order', authenticate, adminOnly, (req: Request, res: R
   clearSiteCache();
   audit(req, 'site.route_order', null, { ids: req.body.ids });
   res.json({ ok: true });
+});
+
+// La versión pública de una ruta: título, texto, portada y dirección propios.
+router.put('/admin/routes/:id/public-version', authenticate, adminOnly, (req: Request, res: Response) => {
+  const r = setSiteRouteInfo(Number(req.params.id), req.body ?? {});
+  if ('error' in r) return res.status(r.status).json({ error: r.error, field: r.field });
+  clearSiteCache();
+  audit(req, 'site.route_version', String(req.params.id), { fields: Object.keys(r.saved) });
+  res.json({ ok: true, ...r.saved });
 });
 
 router.put('/admin/routes/:id', authenticate, adminOnly, (req: Request, res: Response) => {

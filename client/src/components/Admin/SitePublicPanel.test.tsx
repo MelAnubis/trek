@@ -7,11 +7,19 @@ import { server } from '../../../tests/helpers/msw/server'
 import { resetAllStores } from '../../../tests/helpers/store'
 import SitePublicPanel from './SitePublicPanel'
 
+/** A route with no public version of its own: the trip's title, a private note as description. */
+function own(title: string) {
+  return {
+    slug: null, site_title: null, site_description: null, site_cover: null,
+    trip_title: title, trip_description: 'Nota interna', trip_cover: null,
+  }
+}
+
 function panel(overrides = {}) {
   return {
     routes: [
-      { id: 1, title: 'Ruta A', owner: 'ana', cycling: true, start_date: null, published_at: 1, ordered: true },
-      { id: 2, title: 'Ruta B', owner: 'ana', cycling: false, start_date: null, published_at: 2, ordered: false },
+      { id: 1, title: 'Ruta A', owner: 'ana', cycling: true, start_date: null, published_at: 1, ordered: true, ...own('Ruta A') },
+      { id: 2, title: 'Ruta B', owner: 'ana', cycling: false, start_date: null, published_at: 2, ordered: false, ...own('Ruta B') },
     ],
     candidates: [{ id: 3, title: 'Viaje privado', owner: 'ana' }],
     journals: [{ id: 9, title: 'Diario', owner: 'ana', site_journal: false, published_posts: 2 }],
@@ -37,6 +45,7 @@ beforeEach(() => {
   server.use(
     http.get('/api/site/admin', () => HttpResponse.json(panel())),
     http.put('/api/site/admin/routes/order', record),
+    http.put('/api/site/admin/routes/:id/public-version', record),
     http.put('/api/site/admin/routes/:id', record),
     http.put('/api/site/admin/hero', record),
     http.put('/api/site/admin/texts', record),
@@ -76,6 +85,28 @@ describe('SitePublicPanel', () => {
     await screen.findAllByTestId('site-admin-route')
     await user.selectOptions(screen.getByRole('combobox', { name: /^(Portada|Cover)$/ }), 'route:1')
     await waitFor(() => expect(calls).toContainEqual({ url: '/api/site/admin/hero', body: { hero: 'route:1' } }))
+  })
+
+  it('FE-ADMIN-SITE-005: edits a route\'s public version — the trip\'s own in grey, a warning while its description shows, the address from the title', async () => {
+    const user = userEvent.setup()
+    render(<SitePublicPanel />)
+    const rows = await screen.findAllByTestId('site-admin-route')
+    await user.click(within(rows[0]).getByRole('button', { name: /Versión pública|Public version/ }))
+    const form = within(rows[0]).getByRole('form', { name: /Versión pública|Public version/ })
+    const title = within(form).getByLabelText(/Título público|Public title/)
+    expect(title).toHaveAttribute('placeholder', 'Ruta A')
+    expect(within(form).getByLabelText(/Texto público|Public text/)).toHaveAttribute('placeholder', 'Nota interna')
+    expect(within(form).getByText(/descripción del viaje|trip’s description/)).toBeInTheDocument()
+
+    await user.type(title, 'Circular de Arévalo')
+    await user.type(within(form).getByLabelText(/Texto público|Public text/), 'Tres días.')
+    await user.click(within(form).getByRole('button', { name: /Desde el título|From the title/ }))
+    expect(within(form).getByLabelText(/Dirección|Address/)).toHaveValue('circular-de-arevalo')
+    await user.click(within(form).getByRole('button', { name: /Guardar versión pública|Save public version/ }))
+    await waitFor(() => expect(calls).toContainEqual({
+      url: '/api/site/admin/routes/1/public-version',
+      body: { title: 'Circular de Arévalo', description: 'Tres días.', cover: '', slug: 'circular-de-arevalo' },
+    }))
   })
 
   it('FE-ADMIN-SITE-004: texts show the saved value, the usual one as placeholder, and save together', async () => {

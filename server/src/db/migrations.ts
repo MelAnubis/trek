@@ -3004,6 +3004,17 @@ function runMigrations(db: Database.Database): void {
       const has = !!db.prepare("SELECT 1 FROM pragma_table_info('trips') WHERE name = 'site_order'").get();
       if (!has) db.exec('ALTER TABLE trips ADD COLUMN site_order INTEGER');
     },
+    // Zona pública: la versión pública de cada ruta. Título, texto y portada
+    // propios para la web (NULL = los del viaje) y una dirección legible
+    // (/rutas/<site_slug>) además de la de siempre por número.
+    () => {
+      const col = (c: string) => !!db.prepare("SELECT 1 FROM pragma_table_info('trips') WHERE name = ?").get(c);
+      if (!col('site_title')) db.exec('ALTER TABLE trips ADD COLUMN site_title TEXT');
+      if (!col('site_description')) db.exec('ALTER TABLE trips ADD COLUMN site_description TEXT');
+      if (!col('site_cover')) db.exec('ALTER TABLE trips ADD COLUMN site_cover TEXT');
+      if (!col('site_slug')) db.exec('ALTER TABLE trips ADD COLUMN site_slug TEXT');
+      db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_trips_site_slug ON trips(site_slug) WHERE site_slug IS NOT NULL');
+    },
   ];
 
   if (currentVersion < migrations.length) {

@@ -12,9 +12,17 @@
 import { db } from '../db/database';
 import { getSitePostsFor, getSitePost } from './blogService';
 
+/**
+ * A public trip as the site shows it: `title`, `description` and
+ * `cover_image` are the public version where an admin wrote one (site_*),
+ * the trip's own otherwise. The trip_* and site_* fields are for the panel only.
+ */
 interface TripRow {
   id: number; title: string; description: string | null; start_date: string | null; end_date: string | null;
   cover_image: string | null; trip_type: string | null; published_at: number | null; site_order: number | null; owner: string;
+  slug: string | null;
+  trip_title: string; trip_description: string | null; trip_cover: string | null;
+  site_title: string | null; site_description: string | null; site_cover: string | null;
 }
 interface TrackRow {
   id: number; day_id: number | null; total_distance: number | null; total_elevation_gain: number | null;
@@ -27,7 +35,10 @@ const LINE_POINTS = 260;
 
 function tripRows(where = '', ...args: unknown[]): TripRow[] {
   return db.prepare(`
-    SELECT t.id, t.title, t.description, t.start_date, t.end_date, t.cover_image, t.trip_type, t.published_at, t.site_order, u.username AS owner
+    SELECT t.id, COALESCE(t.site_title, t.title) AS title, COALESCE(t.site_description, t.description) AS description,
+      t.start_date, t.end_date, COALESCE(t.site_cover, t.cover_image) AS cover_image, t.trip_type, t.published_at, t.site_order,
+      t.site_slug AS slug, t.title AS trip_title, t.description AS trip_description, t.cover_image AS trip_cover,
+      t.site_title, t.site_description, t.site_cover, u.username AS owner
     FROM trips t JOIN users u ON u.id = t.user_id
     WHERE t.is_public = 1 ${where}
     ORDER BY t.site_order IS NOT NULL, t.site_order ASC, COALESCE(t.published_at, 0) DESC, t.id DESC
@@ -100,7 +111,7 @@ function summaryOf(t: TripRow) {
   const tracks = tracksOf(t.id);
   const g = geometry(tracks);
   return {
-    id: t.id, title: t.title, description: t.description, start_date: t.start_date, end_date: t.end_date,
+    id: t.id, slug: t.slug, title: t.title, description: t.description, start_date: t.start_date, end_date: t.end_date,
     cover_image: t.cover_image, cycling: t.trip_type === 'cycling', author: t.owner,
     days: dayCount(t.id), ...stats(tracks), profile: g.profile,
     lines: g.lines.map(l => sample(l, Math.max(24, Math.floor(LINE_POINTS / g.lines.length)))),
@@ -127,9 +138,19 @@ export function getSiteHome(allowRegistration: boolean) {
   return { routes, stories, registration: allowRegistration, hero: resolveHero(routes, stories), texts: getSiteTexts() };
 }
 
-export function getSiteRoute(id: number) {
+/** A public route by its number or by its address (site_slug). */
+export function getSiteRoute(idOrSlug: string | number) {
+  const id = publicTripId(idOrSlug);
+  if (id == null) return null;
   const route = cached(`route:${id}`, () => buildRoute(id));
   return route ? { ...route, texts: getSiteTexts() } : null;
+}
+
+export function publicTripId(idOrSlug: string | number): number | null {
+  const s = String(idOrSlug);
+  if (/^\d+$/.test(s)) return Number(s);
+  const row = db.prepare('SELECT id FROM trips WHERE site_slug = ? AND is_public = 1').get(s.toLowerCase()) as { id: number } | undefined;
+  return row?.id ?? null;
 }
 
 function buildRoute(id: number) {
@@ -293,12 +314,79 @@ export function setSiteRoutePublic(tripId: number, on: boolean): boolean {
   return r.changes > 0;
 }
 
+// ── La versión pública de una ruta ──────────────────────────────────────────
+
+const TITLE_MAX = 120;
+const DESCRIPTION_MAX = 4000;
+const COVER_MAX = 1000;
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+type InfoField = 'title' | 'description' | 'cover' | 'slug';
+type InfoResult =
+  | { saved: { site_title: string | null; site_description: string | null; site_cover: string | null; site_slug: string | null } }
+  | { error: string; field?: InfoField; status: number };
+
+/** A cover the site can show: an https address or one of our own uploads. */
+function validCover(s: string): boolean {
+  if (s.startsWith('/uploads/')) return !s.includes('..') && /^\/uploads\/[\w./%-]+$/.test(s);
+  try { return new URL(s).protocol === 'https:'; } catch { return false; }
+}
+
+/**
+ * Saves what the site shows for this trip instead of its own title, text and
+ * cover, and its readable address. An empty field means "use the trip's own"
+ * (for the address: only the number). Only the fields sent are changed.
+ */
+export function setSiteRouteInfo(tripId: number, input: Record<string, unknown>): InfoResult {
+  const trip = db.prepare('SELECT id, site_title, site_description, site_cover, site_slug FROM trips WHERE id = ?').get(tripId) as
+    { id: number; site_title: string | null; site_description: string | null; site_cover: string | null; site_slug: string | null } | undefined;
+  if (!trip) return { error: 'Not found', status: 404 };
+  const text = (k: InfoField, max: number): string | null | undefined => {
+    if (!(k in input)) return undefined;
+    const v = input[k];
+    if (v == null) return null;
+    if (typeof v !== 'string') return undefined;
+    const s = v.trim();
+    return s ? s.slice(0, max) : null;
+  };
+
+  const next = { ...trip };
+  const title = text('title', TITLE_MAX);
+  if (title !== undefined) next.site_title = title;
+  const description = text('description', DESCRIPTION_MAX);
+  if (description !== undefined) next.site_description = description;
+  const cover = text('cover', COVER_MAX);
+  if (cover !== undefined) {
+    if (cover && !validCover(cover)) return { error: 'The cover must be an https:// address or an uploaded image', field: 'cover', status: 400 };
+    next.site_cover = cover;
+  }
+  const slug = text('slug', 80);
+  if (slug !== undefined) {
+    const s = slug ? slug.toLowerCase() : null;
+    if (s && (!SLUG_RE.test(s) || /^\d+$/.test(s) || s.length < 3)) {
+      return { error: 'The address takes lowercase letters, numbers and hyphens (at least 3, not only numbers)', field: 'slug', status: 400 };
+    }
+    if (s && db.prepare('SELECT 1 FROM trips WHERE site_slug = ? AND id != ?').get(s, tripId)) {
+      return { error: 'Another route already uses this address', field: 'slug', status: 409 };
+    }
+    next.site_slug = s;
+  }
+
+  db.prepare('UPDATE trips SET site_title = ?, site_description = ?, site_cover = ?, site_slug = ? WHERE id = ?')
+    .run(next.site_title, next.site_description, next.site_cover, next.site_slug, tripId);
+  const { id: _id, ...saved } = next;
+  return { saved };
+}
+
 /** Everything the admin panel shows: what is public, what could be, the cover and the texts. */
 export function getSiteAdmin() {
   const routes = tripRows().map(t => ({
     id: t.id, title: t.title, owner: t.owner, cycling: t.trip_type === 'cycling',
     start_date: t.start_date, published_at: t.published_at,
     ordered: t.site_order != null,
+    slug: t.slug,
+    site_title: t.site_title, site_description: t.site_description, site_cover: t.site_cover,
+    trip_title: t.trip_title, trip_description: t.trip_description, trip_cover: t.trip_cover,
   }));
   const candidates = db.prepare(`
     SELECT t.id, t.title, u.username AS owner FROM trips t JOIN users u ON u.id = t.user_id

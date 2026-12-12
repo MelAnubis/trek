@@ -949,6 +949,8 @@ export const siteApi = {
   admin: (): Promise<SiteAdmin> => apiClient.get('/site/admin').then(r => r.data),
   setRoutePublic: (tripId: number, on: boolean) => apiClient.put(`/site/admin/routes/${tripId}`, { public: on }).then(r => r.data),
   setRouteOrder: (ids: number[]) => apiClient.put('/site/admin/routes/order', { ids }).then(r => r.data),
+  setRouteVersion: (tripId: number, body: { title?: string; description?: string; cover?: string; slug?: string }) =>
+    apiClient.put(`/site/admin/routes/${tripId}/public-version`, body).then(r => r.data),
   setHero: (hero: string | null) => apiClient.put('/site/admin/hero', { hero }).then(r => r.data),
   setTexts: (texts: SiteTexts): Promise<{ ok: true; texts: SiteTexts }> => apiClient.put('/site/admin/texts', { texts }).then(r => r.data),
 }
@@ -957,7 +959,12 @@ export const siteApi = {
 export type SiteTexts = Partial<Record<string, Partial<Record<string, string>>>>
 
 export interface SiteAdmin {
-  routes: { id: number; title: string; owner: string; cycling: boolean; start_date: string | null; published_at: number | null; ordered: boolean }[]
+  routes: {
+    id: number; title: string; owner: string; cycling: boolean; start_date: string | null; published_at: number | null; ordered: boolean
+    // La versión pública (null = la del viaje) y la del viaje, para enseñarla en gris.
+    slug: string | null; site_title: string | null; site_description: string | null; site_cover: string | null
+    trip_title: string; trip_description: string | null; trip_cover: string | null
+  }[]
   candidates: { id: number; title: string; owner: string }[]
   journals: { id: number; title: string; owner: string; site_journal: boolean; published_posts: number }[]
   stories: { id: string; slug: string; title: string; post_date: string | null; cover_photo_id: number | null; journey_id: number }[]

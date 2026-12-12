@@ -5,7 +5,7 @@
  * página, que antes solo se cambiaban tocando las traducciones y desplegando.
  */
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
-import { ArrowDown, ArrowUp, ExternalLink, EyeOff, Loader2, Plus, RotateCcw, Save, Star } from 'lucide-react'
+import { ArrowDown, ArrowUp, ExternalLink, EyeOff, Loader2, Pencil, Plus, RotateCcw, Save, Star } from 'lucide-react'
 import { siteApi, type SiteAdmin, type SiteTexts } from '../../api/client'
 import { useTranslation } from '../../i18n'
 import { useToast } from '../shared/Toast'
@@ -28,6 +28,7 @@ export default function SitePublicPanel() {
   const [texts, setTexts] = useState<SiteTexts>({})
   const [textsDirty, setTextsDirty] = useState(false)
   const [addId, setAddId] = useState('')
+  const [editing, setEditing] = useState<number | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -89,20 +90,57 @@ export default function SitePublicPanel() {
           : (
             <ol className="mt-4 divide-y divide-slate-100 border border-slate-100 rounded-lg">
               {data.routes.map((r, i) => (
-                <li key={r.id} className="flex items-center gap-3 px-3 py-2" data-testid="site-admin-route">
-                  <span className="w-6 text-xs text-slate-400 tabular-nums text-right">{i + 1}</span>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-slate-900 truncate">{r.title}</div>
-                    <div className="text-xs text-slate-500">
-                      {r.owner}{r.cycling ? ` · ${t('site.bike')}` : ''}{!r.ordered ? ` · ${t('admin.site.unordered')}` : ''}
+                <li key={r.id} data-testid="site-admin-route">
+                  <div className="flex items-center gap-3 px-3 py-2">
+                    <span className="w-6 text-xs text-slate-400 tabular-nums text-right">{i + 1}</span>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-medium text-slate-900 truncate">{r.title}</div>
+                      <div className="text-xs text-slate-500 truncate">
+                        {r.owner}{r.cycling ? ` · ${t('site.bike')}` : ''}{!r.ordered ? ` · ${t('admin.site.unordered')}` : ''}
+                        {hasPublicVersion(r) ? ` · ${t('admin.site.ownVersion')}` : ''}
+                        {r.slug ? ` · /rutas/${r.slug}` : ''}
+                      </div>
                     </div>
+                    <button type="button" className={iconBtn} disabled={busy || i === 0} onClick={() => move(i, -1)} aria-label={t('admin.site.moveUp')} title={t('admin.site.moveUp')}><ArrowUp size={15} /></button>
+                    <button type="button" className={iconBtn} disabled={busy || i === data.routes.length - 1} onClick={() => move(i, 1)} aria-label={t('admin.site.moveDown')} title={t('admin.site.moveDown')}><ArrowDown size={15} /></button>
+                    <a href={`/rutas/${r.slug || r.id}`} target="_blank" rel="noopener noreferrer" className={iconBtn} aria-label={t('admin.site.view')} title={t('admin.site.view')}><ExternalLink size={15} /></a>
+                    <button
+                      type="button"
+                      className={iconBtn}
+                      onClick={() => setEditing(editing === r.id ? null : r.id)}
+                      aria-expanded={editing === r.id}
+                      aria-label={t('admin.site.publicVersion')}
+                      title={t('admin.site.publicVersion')}
+                    >
+                      <Pencil size={15} />
+                    </button>
+                    <button type="button" className={btn} disabled={busy} onClick={() => run(() => siteApi.setRoutePublic(r.id, false), t('admin.site.routeHidden'))}>
+                      <EyeOff size={13} />{t('admin.site.hide')}
+                    </button>
                   </div>
-                  <button type="button" className={iconBtn} disabled={busy || i === 0} onClick={() => move(i, -1)} aria-label={t('admin.site.moveUp')} title={t('admin.site.moveUp')}><ArrowUp size={15} /></button>
-                  <button type="button" className={iconBtn} disabled={busy || i === data.routes.length - 1} onClick={() => move(i, 1)} aria-label={t('admin.site.moveDown')} title={t('admin.site.moveDown')}><ArrowDown size={15} /></button>
-                  <a href={`/rutas/${r.id}`} target="_blank" rel="noopener noreferrer" className={iconBtn} aria-label={t('admin.site.view')} title={t('admin.site.view')}><ExternalLink size={15} /></a>
-                  <button type="button" className={btn} disabled={busy} onClick={() => run(() => siteApi.setRoutePublic(r.id, false), t('admin.site.routeHidden'))}>
-                    <EyeOff size={13} />{t('admin.site.hide')}
-                  </button>
+                  {editing === r.id && (
+                    <PublicVersionForm
+                      route={r}
+                      busy={busy}
+                      onCancel={() => setEditing(null)}
+                      onSave={async body => {
+                        setBusy(true)
+                        try {
+                          await siteApi.setRouteVersion(r.id, body)
+                          toast.success(t('admin.site.saved'))
+                          setData(await siteApi.admin())
+                          setEditing(null)
+                          return null
+                        } catch (err) {
+                          const res = (err as { response?: { data?: { field?: string } } }).response?.data
+                          toast.error(getApiErrorMessage(err, t('admin.site.saveError')))
+                          return res?.field ?? null
+                        } finally {
+                          setBusy(false)
+                        }
+                      }}
+                    />
+                  )}
                 </li>
               ))}
             </ol>
@@ -178,6 +216,82 @@ export default function SitePublicPanel() {
         }, t('admin.site.saved'))}
       />
     </div>
+  )
+}
+
+type AdminRoute = SiteAdmin['routes'][number]
+type VersionBody = { title: string; description: string; cover: string; slug: string }
+
+const hasPublicVersion = (r: AdminRoute) => !!(r.site_title || r.site_description || r.site_cover)
+const field = 'w-full px-3 py-2 border rounded-lg text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-400'
+
+/** "Camino de Santiago Francés" → "camino-de-santiago-frances" (the server checks it again). */
+function slugify(s: string): string {
+  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80).replace(/-+$/, '')
+}
+
+/**
+ * What the site shows for one route instead of the trip's own title, text
+ * and cover, and its readable address. Empty = the trip's own (shown in grey).
+ */
+function PublicVersionForm({ route, busy, onCancel, onSave }: {
+  route: AdminRoute; busy: boolean; onCancel: () => void
+  onSave: (body: VersionBody) => Promise<string | null>
+}) {
+  const { t } = useTranslation()
+  const [v, setV] = useState<VersionBody>({
+    title: route.site_title ?? '', description: route.site_description ?? '', cover: route.site_cover ?? '', slug: route.slug ?? '',
+  })
+  const [bad, setBad] = useState<string | null>(null)
+  const set = (k: keyof VersionBody) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setV(p => ({ ...p, [k]: e.target.value })); setBad(null) }
+  const border = (k: string) => (bad === k ? 'border-red-400' : 'border-slate-200')
+  const cover = v.cover.trim() || route.trip_cover
+  const id = `pv-${route.id}`
+  return (
+    <form
+      className="mx-3 mb-3 p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-4"
+      aria-label={t('admin.site.publicVersion')}
+      onSubmit={async e => { e.preventDefault(); setBad(await onSave(v)) }}
+    >
+      <p className="text-xs text-slate-500">{t('admin.site.publicVersionHint')}</p>
+      <div>
+        <label htmlFor={`${id}-title`} className="block text-xs font-semibold text-slate-700 mb-1">{t('admin.site.pv.title')}</label>
+        <input id={`${id}-title`} type="text" value={v.title} onChange={set('title')} placeholder={route.trip_title} maxLength={120} className={`${field} ${border('title')}`} />
+      </div>
+      <div>
+        <label htmlFor={`${id}-description`} className="block text-xs font-semibold text-slate-700 mb-1">{t('admin.site.pv.description')}</label>
+        <textarea id={`${id}-description`} value={v.description} onChange={set('description')} placeholder={route.trip_description || t('admin.site.pv.noDescription')} maxLength={4000} rows={4} className={`${field} ${border('description')}`} />
+        {!v.description.trim() && route.trip_description && <p className="text-xs text-amber-600 mt-1">{t('admin.site.pv.tripDescriptionShown')}</p>}
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-[1fr_120px] gap-3 items-start">
+        <div>
+          <label htmlFor={`${id}-cover`} className="block text-xs font-semibold text-slate-700 mb-1">{t('admin.site.pv.cover')}</label>
+          <input id={`${id}-cover`} type="text" inputMode="url" value={v.cover} onChange={set('cover')} placeholder={route.trip_cover || 'https://…'} maxLength={1000} className={`${field} ${border('cover')}`} />
+          <p className="text-xs text-slate-400 mt-1">{t('admin.site.pv.coverHint')}</p>
+        </div>
+        <div className="aspect-[16/9] bg-slate-200 rounded overflow-hidden">
+          {cover && <img src={cover} alt="" className="w-full h-full object-cover" />}
+        </div>
+      </div>
+      <div>
+        <label htmlFor={`${id}-slug`} className="block text-xs font-semibold text-slate-700 mb-1">{t('admin.site.pv.slug')}</label>
+        <div className="flex gap-2 items-center">
+          <span className="text-sm text-slate-500 shrink-0">/rutas/</span>
+          <input id={`${id}-slug`} type="text" value={v.slug} onChange={set('slug')} placeholder={String(route.id)} maxLength={80} className={`${field} ${border('slug')}`} />
+          <button type="button" className={btn} onClick={() => { setV(p => ({ ...p, slug: slugify(p.title.trim() || route.trip_title) })); setBad(null) }}>
+            {t('admin.site.pv.fromTitle')}
+          </button>
+        </div>
+        <p className="text-xs text-slate-400 mt-1">{t('admin.site.pv.slugHint', { id: route.id })}</p>
+      </div>
+      <div className="flex gap-2 justify-end">
+        <button type="button" className={btn} disabled={busy} onClick={onCancel}>{t('common.cancel')}</button>
+        <button type="submit" className={btnDark} disabled={busy}>
+          {busy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}{t('admin.site.pv.save')}
+        </button>
+      </div>
+    </form>
   )
 }
 

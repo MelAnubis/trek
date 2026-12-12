@@ -5,7 +5,7 @@
  * blanco y negro: las fotos y los mapas ponen el color.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Download, Lock, MapPin } from 'lucide-react'
 import { useTranslation } from '../i18n'
 import { useAuthStore } from '../store/authStore'
@@ -18,7 +18,7 @@ import { fmtKm, fmtM, type Profile } from './profile'
 // ── Data ────────────────────────────────────────────────────────────────────
 
 export interface SiteRoute {
-  id: number; title: string; description: string | null; start_date: string | null; end_date: string | null
+  id: number; slug?: string | null; title: string; description: string | null; start_date: string | null; end_date: string | null
   cover_image: string | null; cycling: boolean; author: string; days: number
   distance_km: number; gain_m: number; loss_m: number; max_ele_m: number | null
   profile: Profile; lines: [number, number][][]
@@ -35,6 +35,9 @@ export type SiteHero = { kind: 'route'; id: number } | { kind: 'story'; id: stri
 export interface SiteRouteDetail extends SiteRoute { stages: SiteStage[]; extra_lines: [number, number][][]; gpx: boolean; texts?: SiteTexts }
 export interface SiteHome { routes: SiteRoute[]; stories: ServerPostSummary[]; registration: boolean; hero?: SiteHero | null; texts?: SiteTexts }
 interface StoryPage { post: ServerPost; prev: { slug: string; title: string } | null; next: { slug: string; title: string } | null; texts?: SiteTexts }
+
+/** A route's page: its readable address if it has one, its number otherwise. */
+export const routePath = (r: { id: number; slug?: string | null }) => `/rutas/${r.slug || r.id}`
 
 /** `site.<key>`, unless an admin rewrote it for this language. */
 export function useSiteText(texts: SiteTexts | undefined): (key: string) => string {
@@ -183,7 +186,7 @@ function Hero({ data }: { data: SiteHome }) {
   }
   if (route) {
     return (
-      <Link to={`/rutas/${route.id}`} className="block bg-[#111111] text-white group">
+      <Link to={routePath(route)} className="block bg-[#111111] text-white group">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-14 sm:pt-20 pb-8">
           <div className="text-[11px] font-semibold tracking-[0.16em] uppercase text-white/60">{t('site.route')} · {t('site.daysCount', { count: route.days })}</div>
           <h1 className="mt-3 text-[40px] sm:text-[72px] font-extrabold tracking-[-0.035em] leading-[0.95] max-w-[16ch]">{route.title}</h1>
@@ -235,7 +238,7 @@ function RouteCard({ r }: { r: SiteRoute }) {
   const { t, locale } = useTranslation()
   const fmt = useFmtDate()
   return (
-    <Link to={`/rutas/${r.id}`} className="group block" data-testid="site-route-card">
+    <Link to={routePath(r)} className="group block" data-testid="site-route-card">
       {/* Same frame for every card: the cover photo, or — without one — the profile on black. */}
       <div className="aspect-[16/7] overflow-hidden bg-[#111111] mb-4 relative">
         {r.cover_image
@@ -330,6 +333,12 @@ export function SiteRoutePage() {
   const { data, error } = useJson<SiteRouteDetail>(`/api/site/routes/${encodeURIComponent(id || '')}`)
   const { data: homeData } = useJson<SiteHome>(authed ? null : '/api/site')
   useEffect(() => { if (data) { document.title = `${data.title} · #ESTODOBAJADA`; window.scrollTo(0, 0) } }, [data])
+  // Opened by its number but it has an address: show the address (a link to the number keeps working).
+  const navigate = useNavigate()
+  const location = useLocation()
+  useEffect(() => {
+    if (data?.slug && id !== data.slug) navigate({ pathname: routePath(data), hash: location.hash }, { replace: true })
+  }, [data, id, navigate, location.hash])
 
   const map = useMemo(() => {
     if (!data) return null
@@ -388,7 +397,7 @@ export function SiteRoutePage() {
               </div>
             )}
           </div>
-          <GpxBox id={data.id} available={data.gpx} authed={authed} registration={registration} />
+          <GpxBox id={data.id} path={routePath(data)} available={data.gpx} authed={authed} registration={registration} />
         </div>
 
         {!map.empty && (
@@ -428,10 +437,10 @@ export function SiteRoutePage() {
   )
 }
 
-function GpxBox({ id, available, authed, registration }: { id: number; available: boolean; authed: boolean; registration: boolean }) {
+function GpxBox({ id, path, available, authed, registration }: { id: number; path: string; available: boolean; authed: boolean; registration: boolean }) {
   const { t } = useTranslation()
   if (!available) return <div />
-  const back = encodeURIComponent(`/rutas/${id}`)
+  const back = encodeURIComponent(path)
   return (
     <aside className="self-start border border-[#111111] p-6" data-testid="site-gpx">
       <div className="text-[11px] font-semibold tracking-[0.14em] uppercase text-zinc-500">GPX</div>
