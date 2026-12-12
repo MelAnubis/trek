@@ -290,6 +290,68 @@ describe('Panel «Sitio público» (admin)', () => {
     expect((await request(app).get('/api/site')).body.texts).toEqual({});
   });
 
+  it('SITE-ADM-006 — a route\'s public version replaces its title, text and cover on the site and in the GPX, without leaking the trip\'s own', async () => {
+    const { user: admin } = createAdmin(testDb);
+    const t = createTrip(testDb, admin.id, { title: 'Viaje interno', description: 'Reservas: llamar a Paco' });
+    track(t.id, admin.id, null, line);
+    testDb.prepare('UPDATE trips SET is_public = 1 WHERE id = ?').run(t.id);
+    const put = (body: object) => request(app).put(`/api/site/admin/routes/${t.id}/public-version`).set('Cookie', authCookie(admin.id)).send(body);
+
+    const r = await put({ title: '  Circular de Arévalo ', description: 'Tres días por La Moraña.', cover: 'https://example.org/a.jpg', slug: 'circular-de-arevalo' });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ site_title: 'Circular de Arévalo', site_slug: 'circular-de-arevalo' });
+
+    const home = await request(app).get('/api/site');
+    expect(home.body.routes[0]).toMatchObject({ id: t.id, slug: 'circular-de-arevalo', title: 'Circular de Arévalo', description: 'Tres días por La Moraña.', cover_image: 'https://example.org/a.jpg' });
+    expect(JSON.stringify(home.body)).not.toMatch(/Viaje interno|Paco|site_title|trip_description/);
+
+    const bySlug = await request(app).get('/api/site/routes/circular-de-arevalo');
+    expect(bySlug.status).toBe(200);
+    expect(bySlug.body).toMatchObject({ id: t.id, title: 'Circular de Arévalo' });
+    expect((await request(app).get(`/api/site/routes/${t.id}`)).body.title).toBe('Circular de Arévalo');
+
+    const gpx = await request(app).get('/api/site/routes/circular-de-arevalo/gpx').set('Cookie', authCookie(admin.id));
+    expect(gpx.status).toBe(200);
+    expect(gpx.text).toContain('<name>Circular de Arévalo</name>');
+    expect(gpx.text).not.toContain('Paco');
+    expect(gpx.headers['content-disposition']).toContain('Circular_de_Arevalo.gpx');
+
+    // Vacío = lo del viaje; solo cambia lo que se manda.
+    await put({ description: '' });
+    expect((await request(app).get('/api/site')).body.routes[0]).toMatchObject({ title: 'Circular de Arévalo', description: 'Reservas: llamar a Paco' });
+
+    // Una ruta que deja de ser pública no se sirve tampoco por su dirección.
+    testDb.prepare('UPDATE trips SET is_public = 0 WHERE id = ?').run(t.id);
+    clearSiteCache();
+    expect((await request(app).get('/api/site/routes/circular-de-arevalo')).status).toBe(404);
+  });
+
+  it('SITE-ADM-007 — the address must be valid and unique; the cover an https address or an upload', async () => {
+    const { user: admin } = createAdmin(testDb);
+    const a = createTrip(testDb, admin.id, { title: 'A' });
+    const b = createTrip(testDb, admin.id, { title: 'B' });
+    const put = (id: number, body: object) => request(app).put(`/api/site/admin/routes/${id}/public-version`).set('Cookie', authCookie(admin.id)).send(body);
+
+    expect((await put(a.id, { slug: 'ruta-a' })).status).toBe(200);
+    expect((await put(b.id, { slug: 'Ruta-A' })).status).toBe(409);
+    for (const slug of ['12345', 'con espacios', 'ñandú', '-mal', 'ab']) {
+      const r = await put(b.id, { slug });
+      expect(r.status, slug).toBe(400);
+      expect(r.body.field).toBe('slug');
+    }
+    for (const cover of ['http://inseguro.org/x.jpg', 'javascript:alert(1)', '/uploads/../etc/passwd', '/otra/cosa.jpg']) {
+      expect((await put(b.id, { cover })).status, cover).toBe(400);
+    }
+    expect((await put(b.id, { cover: '/uploads/covers/b.jpg' })).status).toBe(200);
+    expect((await put(999999, { title: 'x' })).status).toBe(404);
+
+    const { user } = createUser(testDb);
+    expect((await request(app).put(`/api/site/admin/routes/${a.id}/public-version`).set('Cookie', authCookie(user.id)).send({ title: 'x' })).status).toBe(403);
+
+    const panel = await request(app).get('/api/site/admin').set('Cookie', authCookie(admin.id));
+    expect(panel.status).toBe(200);
+  });
+
   it('SITE-ADM-005 — changes are written to the audit log', async () => {
     const { user: admin } = createAdmin(testDb);
     await request(app).put('/api/site/admin/texts').set('Cookie', authCookie(admin.id)).send({ texts: { es: { joinTitle: 'Hola' } } });

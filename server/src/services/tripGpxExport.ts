@@ -59,9 +59,14 @@ function dayName(d: DayRow): string {
   return label ? `${d.day_number}. ${label}` : `#${d.day_number}`;
 }
 
-/** Null when the trip does not exist. */
-export function buildTripGpx(tripId: number | string): { title: string; xml: string } | null {
-  const trip = db.prepare('SELECT title, description FROM trips WHERE id = ?').get(tripId) as { title: string; description: string | null } | undefined;
+/**
+ * Null when the trip does not exist. `publicVersion`: name and describe it
+ * as the public site does (its public title and text, if it has them).
+ */
+export function buildTripGpx(tripId: number | string, opts: { publicVersion?: boolean } = {}): { title: string; xml: string } | null {
+  const trip = db.prepare(opts.publicVersion
+    ? 'SELECT COALESCE(site_title, title) AS title, COALESCE(site_description, description) AS description FROM trips WHERE id = ?'
+    : 'SELECT title, description FROM trips WHERE id = ?').get(tripId) as { title: string; description: string | null } | undefined;
   if (!trip) return null;
 
   const places = db.prepare(`

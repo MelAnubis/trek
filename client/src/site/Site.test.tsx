@@ -68,6 +68,13 @@ describe('Site pages', () => {
     expect(screen.getByText('Pie nuevo')).toBeInTheDocument()
   })
 
+  it('FE-SITE-011: a route with an address is linked by it', async () => {
+    server.use(http.get('/api/site', () => HttpResponse.json({ routes: [{ ...route, slug: 'circular-de-arevalo' }], stories: [], registration: true })))
+    render(<SiteHomePage />)
+    await screen.findByRole('heading', { level: 1, name: route.title })
+    expect(screen.getByTestId('site-route-card')).toHaveAttribute('href', '/rutas/circular-de-arevalo')
+  })
+
   it('FE-SITE-004: with registration closed there is no sign-up button; a logged-in user gets "open the app" and no join band', async () => {
     server.use(http.get('/api/site', () => HttpResponse.json({ routes: [route], stories: [], registration: false })))
     const { unmount } = render(<SiteHomePage />)
