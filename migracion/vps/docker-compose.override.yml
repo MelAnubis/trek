@@ -1,0 +1,30 @@
+# Solo en el VPS (/opt/trek). Docker Compose lo combina solo con docker-compose.yml.
+# No está en git: un `git pull` no lo toca.
+services:
+  trek:
+    environment:
+      # Vacía = el navegador usa el Valhalla público directamente (sin el rodeo por Trek).
+      # 4-ajustes-vps.sh pone VALHALLA_URL_VPS=http://valhalla:8002 si el Valhalla propio corre.
+      - VALHALLA_URL=${VALHALLA_URL_VPS:-}
+    extra_hosts:
+      # Trek habla con Immich (www.trekwanderer.info:423) por el puente de este mismo VPS,
+      # con certificado válido, también antes de mover el DNS.
+      - "www.trekwanderer.info:host-gateway"
+
+  nginx:
+    ports:
+      - "446:446"     # compatibilidad con las URL de siempre (:446)
+      - "8088:8088"   # antigua web de Arte -> redirección
+    volumes:
+      - ./nginx/nginx-vps.conf:/etc/nginx/nginx.conf:ro
+
+  # Puente a casa para Immich (:423)
+  puente_casa:
+    image: nginx:alpine
+    container_name: trek_puente_casa
+    restart: unless-stopped
+    ports:
+      - "423:423"
+    volumes:
+      - ./nginx/puente-casa.conf:/etc/nginx/nginx.conf:ro
+      - ./certs:/certs:ro
