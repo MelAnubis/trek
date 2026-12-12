@@ -951,6 +951,11 @@ export const siteApi = {
   setRouteOrder: (ids: number[]) => apiClient.put('/site/admin/routes/order', { ids }).then(r => r.data),
   setRouteVersion: (tripId: number, body: { title?: string; description?: string; cover?: string; slug?: string }) =>
     apiClient.put(`/site/admin/routes/${tripId}/public-version`, body).then(r => r.data),
+  /** `at`: ms, solo para «scheduled». */
+  setRouteState: (tripId: number, state: SiteRouteState, at?: number) =>
+    apiClient.put(`/site/admin/routes/${tripId}/state`, { state, at }).then(r => r.data),
+  /** La página de una ruta tal como la verá el público, aunque sea borrador o programada. */
+  previewRoute: (idOrSlug: string) => apiClient.get(`/site/admin/routes/${encodeURIComponent(idOrSlug)}/preview`).then(r => r.data),
   setHero: (hero: string | null) => apiClient.put('/site/admin/hero', { hero }).then(r => r.data),
   setTexts: (texts: SiteTexts): Promise<{ ok: true; texts: SiteTexts }> => apiClient.put('/site/admin/texts', { texts }).then(r => r.data),
 }
@@ -958,13 +963,24 @@ export const siteApi = {
 /** Textos de la zona pública que un admin ha reescrito: idioma → clave (sin «site.») → texto. */
 export type SiteTexts = Partial<Record<string, Partial<Record<string, string>>>>
 
+/** Dónde está una ruta en la web: fuera, borrador, programada o publicada. */
+export type SiteRouteState = 'none' | 'draft' | 'scheduled' | 'published'
+
+export interface SiteAdminRoute {
+  id: number; title: string; owner: string; cycling: boolean; start_date: string | null; published_at: number | null; ordered: boolean
+  // La versión pública (null = la del viaje) y la del viaje, para enseñarla en gris.
+  slug: string | null; site_title: string | null; site_description: string | null; site_cover: string | null
+  trip_title: string; trip_description: string | null; trip_cover: string | null
+  state: SiteRouteState; publish_at: number | null
+}
+
 export interface SiteAdmin {
-  routes: {
-    id: number; title: string; owner: string; cycling: boolean; start_date: string | null; published_at: number | null; ordered: boolean
-    // La versión pública (null = la del viaje) y la del viaje, para enseñarla en gris.
-    slug: string | null; site_title: string | null; site_description: string | null; site_cover: string | null
-    trip_title: string; trip_description: string | null; trip_cover: string | null
-  }[]
+  /** En la web ahora, en su orden. */
+  routes: SiteAdminRoute[]
+  /** Saldrán solas a su hora, la más próxima primero. */
+  scheduled: SiteAdminRoute[]
+  /** Preparándose: solo se ven en la vista previa. */
+  drafts: SiteAdminRoute[]
   candidates: { id: number; title: string; owner: string }[]
   journals: { id: number; title: string; owner: string; site_journal: boolean; published_posts: number }[]
   stories: { id: string; slug: string; title: string; post_date: string | null; cover_photo_id: number | null; journey_id: number }[]

@@ -352,6 +352,82 @@ describe('Panel «Sitio público» (admin)', () => {
     expect(panel.status).toBe(200);
   });
 
+  it('SITE-ADM-008 — a draft and a scheduled route stay off the site (also by address and GPX) but show in the admin preview; the scheduled one comes out by itself', async () => {
+    const { user: admin } = createAdmin(testDb);
+    const t = createTrip(testDb, admin.id, { title: 'En preparación' });
+    track(t.id, admin.id, null, line);
+    const state = (body: object) => request(app).put(`/api/site/admin/routes/${t.id}/state`).set('Cookie', authCookie(admin.id)).send(body);
+    const panel = async () => (await request(app).get('/api/site/admin').set('Cookie', authCookie(admin.id))).body;
+    const preview = () => request(app).get(`/api/site/admin/routes/${t.id}/preview`).set('Cookie', authCookie(admin.id));
+    const offSite = async () => {
+      clearSiteCache();
+      expect((await request(app).get('/api/site')).body.routes).toEqual([]);
+      expect((await request(app).get(`/api/site/routes/${t.id}`)).status).toBe(404);
+      expect((await request(app).get('/api/site/routes/en-preparacion')).status).toBe(404);
+      expect((await request(app).get(`/api/site/routes/${t.id}/gpx`).set('Cookie', authCookie(admin.id))).status).toBe(404);
+    };
+    await request(app).put(`/api/site/admin/routes/${t.id}/public-version`).set('Cookie', authCookie(admin.id)).send({ slug: 'en-preparacion' });
+
+    // Borrador
+    expect((await state({ state: 'draft' })).status).toBe(200);
+    await offSite();
+    let p = await panel();
+    expect(p.drafts.map((r: any) => r.id)).toEqual([t.id]);
+    expect(p.routes).toEqual([]);
+    expect(p.candidates.map((r: any) => r.id)).not.toContain(t.id);
+    expect((await preview()).body).toMatchObject({ id: t.id, title: 'En preparación', preview: { state: 'draft' } });
+    expect((await request(app).get(`/api/site/admin/routes/en-preparacion/preview`).set('Cookie', authCookie(admin.id))).status).toBe(200);
+    // Una portada fijada no puede apuntar a un borrador.
+    expect((await request(app).put('/api/site/admin/hero').set('Cookie', authCookie(admin.id)).send({ hero: `route:${t.id}` })).status).toBe(400);
+
+    // Programada
+    for (const at of [Date.now() - 1000, 'mañana', Date.now() + 3 * 365 * 24 * 3600 * 1000]) {
+      expect((await state({ state: 'scheduled', at })).status, String(at)).toBe(400);
+    }
+    expect((await state({ state: 'otra' })).status).toBe(400);
+    const at = Date.now() + 24 * 3600 * 1000;
+    expect((await state({ state: 'scheduled', at: new Date(at).toISOString() })).status).toBe(200);
+    await offSite();
+    p = await panel();
+    expect(p.scheduled).toMatchObject([{ id: t.id, state: 'scheduled', publish_at: at }]);
+    expect(p.drafts).toEqual([]);
+    expect((await preview()).body.preview).toEqual({ state: 'scheduled', publish_at: at });
+
+    // Llega la hora: sale sola, con esa fecha de publicación.
+    testDb.prepare('UPDATE trips SET site_publish_at = ?, published_at = ? WHERE id = ?').run(Date.now() - 1000, Date.now() - 1000, t.id);
+    clearSiteCache();
+    expect((await request(app).get('/api/site')).body.routes.map((r: any) => r.id)).toEqual([t.id]);
+    expect((await request(app).get('/api/site/routes/en-preparacion')).status).toBe(200);
+    expect((await panel()).routes.map((r: any) => r.state)).toEqual(['published']);
+
+    // Programada otra vez y «Publicar ahora»: sale ya, con la fecha de hoy.
+    await state({ state: 'scheduled', at });
+    expect((await state({ state: 'published' })).status).toBe(200);
+    const row = testDb.prepare('SELECT is_public, site_draft, site_publish_at, published_at FROM trips WHERE id = ?').get(t.id) as any;
+    expect(row).toMatchObject({ is_public: 1, site_draft: 0, site_publish_at: null });
+    expect(row.published_at).toBeLessThanOrEqual(Date.now());
+
+    // Quitar de la web
+    expect((await state({ state: 'none' })).status).toBe(200);
+    await offSite();
+    expect((await panel()).candidates.map((r: any) => r.id)).toContain(t.id);
+
+    expect((await request(app).put('/api/site/admin/routes/999999/state').set('Cookie', authCookie(admin.id)).send({ state: 'draft' })).status).toBe(404);
+    const { user } = createUser(testDb);
+    expect((await request(app).put(`/api/site/admin/routes/${t.id}/state`).set('Cookie', authCookie(user.id)).send({ state: 'published' })).status).toBe(403);
+    expect((await request(app).get(`/api/site/admin/routes/${t.id}/preview`).set('Cookie', authCookie(user.id))).status).toBe(403);
+    expect((await request(app).get(`/api/site/admin/routes/${t.id}/preview`)).status).toBe(401);
+  });
+
+  it('SITE-ADM-009 — the trip form switch publishes now and clears a draft', async () => {
+    const { user: admin } = createAdmin(testDb);
+    const t = createTrip(testDb, admin.id, { title: 'Desde el formulario' });
+    await request(app).put(`/api/site/admin/routes/${t.id}/state`).set('Cookie', authCookie(admin.id)).send({ state: 'draft' });
+    expect((await request(app).put(`/api/trips/${t.id}`).set('Cookie', authCookie(admin.id)).send({ is_public: true })).status).toBe(200);
+    expect(testDb.prepare('SELECT is_public, site_draft FROM trips WHERE id = ?').get(t.id)).toEqual({ is_public: 1, site_draft: 0 });
+    expect((await request(app).get('/api/site')).body.routes.map((r: any) => r.id)).toEqual([t.id]);
+  });
+
   it('SITE-ADM-005 — changes are written to the audit log', async () => {
     const { user: admin } = createAdmin(testDb);
     await request(app).put('/api/site/admin/texts').set('Cookie', authCookie(admin.id)).send({ texts: { es: { joinTitle: 'Hola' } } });

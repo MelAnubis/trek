@@ -12,6 +12,7 @@ function own(title: string) {
   return {
     slug: null, site_title: null, site_description: null, site_cover: null,
     trip_title: title, trip_description: 'Nota interna', trip_cover: null,
+    state: 'published', publish_at: null,
   }
 }
 
@@ -21,6 +22,8 @@ function panel(overrides = {}) {
       { id: 1, title: 'Ruta A', owner: 'ana', cycling: true, start_date: null, published_at: 1, ordered: true, ...own('Ruta A') },
       { id: 2, title: 'Ruta B', owner: 'ana', cycling: false, start_date: null, published_at: 2, ordered: false, ...own('Ruta B') },
     ],
+    scheduled: [],
+    drafts: [],
     candidates: [{ id: 3, title: 'Viaje privado', owner: 'ana' }],
     journals: [{ id: 9, title: 'Diario', owner: 'ana', site_journal: false, published_posts: 2 }],
     stories: [],
@@ -46,6 +49,7 @@ beforeEach(() => {
     http.get('/api/site/admin', () => HttpResponse.json(panel())),
     http.put('/api/site/admin/routes/order', record),
     http.put('/api/site/admin/routes/:id/public-version', record),
+    http.put('/api/site/admin/routes/:id/state', record),
     http.put('/api/site/admin/routes/:id', record),
     http.put('/api/site/admin/hero', record),
     http.put('/api/site/admin/texts', record),
@@ -107,6 +111,42 @@ describe('SitePublicPanel', () => {
       url: '/api/site/admin/routes/1/public-version',
       body: { title: 'Circular de Arévalo', description: 'Tres días.', cover: '', slug: 'circular-de-arevalo' },
     }))
+  })
+
+  it('FE-ADMIN-SITE-006: drafts and scheduled routes — preview, publish now, schedule, back to draft, a trip added as a draft', async () => {
+    const user = userEvent.setup()
+    const at = Date.now() + 3 * 24 * 3600 * 1000
+    server.use(http.get('/api/site/admin', () => HttpResponse.json(panel({
+      scheduled: [{ id: 4, title: 'Ruta programada', owner: 'ana', cycling: false, start_date: null, published_at: at, ordered: false, ...own('Ruta programada'), state: 'scheduled', publish_at: at }],
+      drafts: [{ id: 5, title: 'Ruta en borrador', owner: 'ana', cycling: false, start_date: null, published_at: null, ordered: false, ...own('Ruta en borrador'), state: 'draft', publish_at: null }],
+    }))))
+    render(<SitePublicPanel />)
+    const rows = await screen.findAllByTestId('site-admin-pending')
+    expect(rows).toHaveLength(2)
+    expect(within(rows[0]).getByText(/^(Programada|Scheduled)$/)).toBeInTheDocument()
+    expect(within(rows[1]).getByText(/^(Borrador|Draft)$/)).toBeInTheDocument()
+    expect(within(rows[1]).getByRole('link', { name: /Vista previa|Preview/ })).toHaveAttribute('href', '/rutas/5/vista-previa')
+
+    await user.click(within(rows[1]).getByRole('button', { name: /Publicar ahora|Publish now/ }))
+    await waitFor(() => expect(calls).toContainEqual({ url: '/api/site/admin/routes/5/state', body: { state: 'published' } }))
+
+    await user.click(within(rows[0]).getByRole('button', { name: /Pasar a borrador|Back to draft/ }))
+    await waitFor(() => expect(calls).toContainEqual({ url: '/api/site/admin/routes/4/state', body: { state: 'draft' } }))
+
+    // Programar el borrador: la fecha propuesta es mañana a las 9:00.
+    await user.click(within(rows[1]).getByRole('button', { name: /Programar publicación|Schedule publication/ }))
+    const form = await within(rows[1]).findByRole('form', { name: /Programar publicación|Schedule publication/ })
+    const input = within(form).getByLabelText(/Publicar el|Publish on/) as HTMLInputElement
+    expect(input.value).toMatch(/T09:00$/)
+    await user.click(within(form).getByRole('button', { name: /^(Programar|Schedule)$/ }))
+    await waitFor(() => expect(calls.find(c => c.url === '/api/site/admin/routes/5/state' && (c.body as any).state === 'scheduled')).toBeTruthy())
+    const sent = calls.find(c => (c.body as any).state === 'scheduled')!.body as { at: number }
+    expect(new Date(sent.at).getHours()).toBe(9)
+    expect(sent.at).toBeGreaterThan(Date.now())
+
+    await user.selectOptions(screen.getByRole('combobox', { name: /Publicar otro viaje|Publish another trip/ }), '3')
+    await user.click(screen.getByRole('button', { name: /Como borrador|As a draft/ }))
+    await waitFor(() => expect(calls).toContainEqual({ url: '/api/site/admin/routes/3/state', body: { state: 'draft' } }))
   })
 
   it('FE-ADMIN-SITE-004: texts show the saved value, the usual one as placeholder, and save together', async () => {

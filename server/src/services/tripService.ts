@@ -1,6 +1,6 @@
 import path from 'path';
 import fs from 'fs';
-import { clearSiteCache } from './siteService';
+import { clearSiteCache, setSiteRouteState } from './siteService';
 import { db, canAccessTrip, isOwner } from '../db/database';
 import { Trip, User } from '../types';
 import { listDays, listAccommodations } from './dayService';
@@ -252,8 +252,10 @@ export function updateTrip(tripId: string | number, userId: number, data: Update
   const isPublic = (data as any).is_public
   if (isPublic !== undefined) {
     const on = isPublic === true || isPublic === 1 || isPublic === '1' || isPublic === 'true'
-    db.prepare('UPDATE trips SET is_public = ?, published_at = CASE WHEN ? = 1 THEN COALESCE(published_at, ?) ELSE published_at END WHERE id = ?')
-      .run(on ? 1 : 0, on ? 1 : 0, Date.now(), tripId)
+    // Mismo efecto que «Publicar ahora» / «Quitar» en Administración → Sitio
+    // público: deja de ser borrador y cualquier publicación programada se anula.
+    // Si ya era pública, no se toca (no se pierde una programación pendiente).
+    if (on !== ((trip as any).is_public === 1)) setSiteRouteState(Number(tripId), on ? 'published' : 'none')
     clearSiteCache()
   }
 

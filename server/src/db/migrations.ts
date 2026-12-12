@@ -3015,6 +3015,15 @@ function runMigrations(db: Database.Database): void {
       if (!col('site_slug')) db.exec('ALTER TABLE trips ADD COLUMN site_slug TEXT');
       db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_trips_site_slug ON trips(site_slug) WHERE site_slug IS NOT NULL');
     },
+    // Zona pública: borradores y publicación programada de rutas. Un borrador
+    // (site_draft = 1, is_public = 0) se prepara y se ve en vista previa sin
+    // salir en la web; una ruta programada (is_public = 1, site_publish_at en
+    // el futuro) sale sola cuando llega su hora.
+    () => {
+      const col = (c: string) => !!db.prepare("SELECT 1 FROM pragma_table_info('trips') WHERE name = ?").get(c);
+      if (!col('site_draft')) db.exec('ALTER TABLE trips ADD COLUMN site_draft INTEGER NOT NULL DEFAULT 0');
+      if (!col('site_publish_at')) db.exec('ALTER TABLE trips ADD COLUMN site_publish_at INTEGER');
+    },
   ];
 
   if (currentVersion < migrations.length) {

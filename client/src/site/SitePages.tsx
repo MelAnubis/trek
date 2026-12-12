@@ -324,21 +324,29 @@ function JoinBand({ registration, texts }: { registration: boolean; texts?: Site
 
 // ── Route ───────────────────────────────────────────────────────────────────
 
-export function SiteRoutePage() {
+type RoutePreview = { state: 'none' | 'draft' | 'scheduled' | 'published'; publish_at: number | null }
+
+/**
+ * A public route. With `preview` (/rutas/:id/vista-previa, admins only) it is
+ * the same page for a draft or a scheduled route, under a banner saying so.
+ */
+export function SiteRoutePage({ preview = false }: { preview?: boolean } = {}) {
   const { id } = useParams()
   const { t, locale } = useTranslation()
   const fmt = useFmtDate()
   const home = useSiteHome()
   const authed = useAuthStore(s => s.isAuthenticated)
-  const { data, error } = useJson<SiteRouteDetail>(`/api/site/routes/${encodeURIComponent(id || '')}`)
+  const { data, error } = useJson<SiteRouteDetail & { preview?: RoutePreview }>(
+    preview ? `/api/site/admin/routes/${encodeURIComponent(id || '')}/preview` : `/api/site/routes/${encodeURIComponent(id || '')}`,
+  )
   const { data: homeData } = useJson<SiteHome>(authed ? null : '/api/site')
   useEffect(() => { if (data) { document.title = `${data.title} · #ESTODOBAJADA`; window.scrollTo(0, 0) } }, [data])
   // Opened by its number but it has an address: show the address (a link to the number keeps working).
   const navigate = useNavigate()
   const location = useLocation()
   useEffect(() => {
-    if (data?.slug && id !== data.slug) navigate({ pathname: routePath(data), hash: location.hash }, { replace: true })
-  }, [data, id, navigate, location.hash])
+    if (!preview && data?.slug && id !== data.slug) navigate({ pathname: routePath(data), hash: location.hash }, { replace: true })
+  }, [data, id, navigate, location.hash, preview])
 
   const map = useMemo(() => {
     if (!data) return null
@@ -355,8 +363,22 @@ export function SiteRoutePage() {
   const registration = homeData?.registration ?? true
   const back = <Link to={`${home}#rutas`} className="inline-flex items-center gap-1.5 text-[13px] hover:underline"><ArrowLeft size={14} />{t('site.allRoutes')}</Link>
 
+  const pv = data.preview
   return (
     <SiteShell registration={registration} texts={data.texts}>
+      {pv && (
+        <div role="status" data-testid="site-preview-banner" className="bg-amber-300 text-[#111111] text-[13px] font-semibold">
+          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="tracking-[0.12em] uppercase">{t('site.preview.label')}</span>
+            <span className="font-normal">
+              {pv.state === 'draft' ? t('site.preview.draft')
+                : pv.state === 'scheduled' && pv.publish_at ? t('site.preview.scheduled', { date: new Date(pv.publish_at).toLocaleString(locale, { dateStyle: 'long', timeStyle: 'short' }) })
+                : pv.state === 'published' ? t('site.preview.published')
+                : t('site.preview.none')}
+            </span>
+          </div>
+        </div>
+      )}
       {data.cover_image ? (
         <header className="relative h-[60vh] min-h-[380px] max-h-[720px] bg-[#111111] overflow-hidden">
           <img src={data.cover_image} alt="" className="absolute inset-0 w-full h-full object-cover" />
@@ -397,7 +419,7 @@ export function SiteRoutePage() {
               </div>
             )}
           </div>
-          <GpxBox id={data.id} path={routePath(data)} available={data.gpx} authed={authed} registration={registration} />
+          <GpxBox id={data.id} path={routePath(data)} available={data.gpx && (!pv || pv.state === 'published')} authed={authed} registration={registration} />
         </div>
 
         {!map.empty && (

@@ -23,6 +23,20 @@ interface TripRow {
   slug: string | null;
   trip_title: string; trip_description: string | null; trip_cover: string | null;
   site_title: string | null; site_description: string | null; site_cover: string | null;
+  is_public: number; site_draft: number; site_publish_at: number | null;
+}
+
+/**
+ * On the site right now: public, and its scheduled time (if any) has come.
+ * `now` is interpolated as a number (Date.now()), never user input.
+ */
+const visibleSql = (now = Date.now()) => `t.is_public = 1 AND (t.site_publish_at IS NULL OR t.site_publish_at <= ${Math.floor(now)})`;
+
+/** Where a trip stands on the site. */
+export type SiteState = 'none' | 'draft' | 'scheduled' | 'published';
+function stateOf(t: { is_public: number; site_draft: number; site_publish_at: number | null }, now = Date.now()): SiteState {
+  if (t.is_public === 1) return t.site_publish_at != null && t.site_publish_at > now ? 'scheduled' : 'published';
+  return t.site_draft === 1 ? 'draft' : 'none';
 }
 interface TrackRow {
   id: number; day_id: number | null; total_distance: number | null; total_elevation_gain: number | null;
@@ -33,14 +47,19 @@ type Pt = { lat: number; lng: number; ele?: number | null };
 const PROFILE_POINTS = 160;
 const LINE_POINTS = 260;
 
-function tripRows(where = '', ...args: unknown[]): TripRow[] {
+/**
+ * `visible`: what the site shows now. `any`: also scheduled routes and drafts
+ * (the admin panel and its preview).
+ */
+function tripRows(scope: 'visible' | 'any', where = '', ...args: unknown[]): TripRow[] {
+  const base = scope === 'visible' ? visibleSql() : '(t.is_public = 1 OR t.site_draft = 1)';
   return db.prepare(`
     SELECT t.id, COALESCE(t.site_title, t.title) AS title, COALESCE(t.site_description, t.description) AS description,
       t.start_date, t.end_date, COALESCE(t.site_cover, t.cover_image) AS cover_image, t.trip_type, t.published_at, t.site_order,
       t.site_slug AS slug, t.title AS trip_title, t.description AS trip_description, t.cover_image AS trip_cover,
-      t.site_title, t.site_description, t.site_cover, u.username AS owner
+      t.site_title, t.site_description, t.site_cover, t.is_public, t.site_draft, t.site_publish_at, u.username AS owner
     FROM trips t JOIN users u ON u.id = t.user_id
-    WHERE t.is_public = 1 ${where}
+    WHERE ${base} ${where}
     ORDER BY t.site_order IS NOT NULL, t.site_order ASC, COALESCE(t.published_at, 0) DESC, t.id DESC
   `).all(...args) as TripRow[];
 }
@@ -133,7 +152,7 @@ function cached<T>(key: string, fn: () => T): T {
 export function clearSiteCache(): void { cache.clear(); }
 
 export function getSiteHome(allowRegistration: boolean) {
-  const routes = cached('routes', () => tripRows().map(summaryOf));
+  const routes = cached('routes', () => tripRows('visible').map(summaryOf));
   const stories = getSitePostsFor(siteJournals());
   return { routes, stories, registration: allowRegistration, hero: resolveHero(routes, stories), texts: getSiteTexts() };
 }
@@ -142,19 +161,35 @@ export function getSiteHome(allowRegistration: boolean) {
 export function getSiteRoute(idOrSlug: string | number) {
   const id = publicTripId(idOrSlug);
   if (id == null) return null;
-  const route = cached(`route:${id}`, () => buildRoute(id));
+  const route = cached(`route:${id}`, () => buildRoute('visible', id));
   return route ? { ...route, texts: getSiteTexts() } : null;
 }
 
+/**
+ * Admin preview: the page as visitors will see it, also for a draft or a
+ * scheduled route, with where it stands. Never cached.
+ */
+export function getSiteRoutePreview(idOrSlug: string | number) {
+  const s = String(idOrSlug);
+  const id = /^\d+$/.test(s) ? Number(s)
+    : (db.prepare('SELECT id FROM trips WHERE site_slug = ?').get(s.toLowerCase()) as { id: number } | undefined)?.id;
+  if (id == null) return null;
+  const route = buildRoute('any', id);
+  if (!route) return null;
+  const t = db.prepare('SELECT is_public, site_draft, site_publish_at FROM trips WHERE id = ?').get(id) as { is_public: number; site_draft: number; site_publish_at: number | null };
+  return { ...route, texts: getSiteTexts(), preview: { state: stateOf(t), publish_at: t.site_publish_at } };
+}
+
+/** The trip behind a public number or address; null unless it is on the site now. */
 export function publicTripId(idOrSlug: string | number): number | null {
   const s = String(idOrSlug);
   if (/^\d+$/.test(s)) return Number(s);
-  const row = db.prepare('SELECT id FROM trips WHERE site_slug = ? AND is_public = 1').get(s.toLowerCase()) as { id: number } | undefined;
+  const row = db.prepare(`SELECT t.id FROM trips t WHERE t.site_slug = ? AND ${visibleSql()}`).get(s.toLowerCase()) as { id: number } | undefined;
   return row?.id ?? null;
 }
 
-function buildRoute(id: number) {
-  const t = tripRows('AND t.id = ?', id)[0];
+function buildRoute(scope: 'visible' | 'any', id: number) {
+  const t = tripRows(scope, 'AND t.id = ?', id)[0];
   if (!t) return null;
   const tracks = tracksOf(t.id);
   const days = db.prepare('SELECT id, day_number, date, title, notes FROM days WHERE trip_id = ? ORDER BY day_number').all(t.id) as { id: number; day_number: number; date: string | null; title: string | null; notes: string | null }[];
@@ -183,8 +218,9 @@ function buildRoute(id: number) {
   };
 }
 
+/** On the site right now (a scheduled route is not, until its time comes). */
 export function isPublicTrip(id: number): boolean {
-  return !!db.prepare('SELECT 1 FROM trips WHERE id = ? AND is_public = 1').get(id);
+  return !!db.prepare(`SELECT 1 FROM trips t WHERE t.id = ? AND ${visibleSql()}`).get(id);
 }
 
 export function siteJournals(): number[] {
@@ -307,11 +343,51 @@ export function setSiteRouteOrder(ids: unknown): boolean {
   return true;
 }
 
-/** Same switch as in the trip form (routes/trips.ts), for an admin. */
+/** Same switch as in the trip form (routes/trips.ts), for an admin: published now, or off the site. */
 export function setSiteRoutePublic(tripId: number, on: boolean): boolean {
-  const r = db.prepare('UPDATE trips SET is_public = ?, published_at = CASE WHEN ? = 1 THEN COALESCE(published_at, ?) ELSE published_at END, site_order = CASE WHEN ? = 1 THEN site_order ELSE NULL END WHERE id = ?')
-    .run(on ? 1 : 0, on ? 1 : 0, Date.now(), on ? 1 : 0, tripId);
-  return r.changes > 0;
+  const r = setSiteRouteState(tripId, on ? 'published' : 'none');
+  return !('error' in r);
+}
+
+/** How far ahead a route can be scheduled. */
+const SCHEDULE_MAX_MS = 2 * 365 * 24 * 3600 * 1000;
+
+/**
+ * Moves a trip between the site's states:
+ * - none: off the site (and not a draft);
+ * - draft: prepared, seen only in the admin preview;
+ * - scheduled: public from `at` (ms) on, by itself;
+ * - published: on the site now. Keeps its first publication date, unless it
+ *   was waiting for a scheduled time: then it is published now.
+ * A route leaving the published list loses its place in the order.
+ */
+export function setSiteRouteState(tripId: number, state: unknown, at?: unknown): { ok: true; state: SiteState } | { error: string; status: number } {
+  if (!db.prepare('SELECT 1 FROM trips WHERE id = ?').get(tripId)) return { error: 'Not found', status: 404 };
+  const now = Date.now();
+  switch (state) {
+    case 'none':
+    case 'draft':
+      db.prepare('UPDATE trips SET is_public = 0, site_draft = ?, site_publish_at = NULL, site_order = NULL WHERE id = ?')
+        .run(state === 'draft' ? 1 : 0, tripId);
+      break;
+    case 'published':
+      db.prepare(`UPDATE trips SET is_public = 1, site_draft = 0,
+          published_at = CASE WHEN site_publish_at IS NOT NULL AND site_publish_at > ? THEN ? ELSE COALESCE(published_at, ?) END,
+          site_publish_at = NULL
+        WHERE id = ?`).run(now, now, now, tripId);
+      break;
+    case 'scheduled': {
+      const when = typeof at === 'number' ? at : typeof at === 'string' ? Date.parse(at) : NaN;
+      if (!Number.isFinite(when) || when <= now) return { error: 'The publication time must be in the future', status: 400 };
+      if (when > now + SCHEDULE_MAX_MS) return { error: 'The publication time is too far ahead', status: 400 };
+      db.prepare('UPDATE trips SET is_public = 1, site_draft = 0, site_publish_at = ?, published_at = ?, site_order = NULL WHERE id = ?')
+        .run(Math.floor(when), Math.floor(when), tripId);
+      break;
+    }
+    default:
+      return { error: 'Unknown state', status: 400 };
+  }
+  return { ok: true, state: state as SiteState };
 }
 
 // ── La versión pública de una ruta ──────────────────────────────────────────
@@ -380,17 +456,23 @@ export function setSiteRouteInfo(tripId: number, input: Record<string, unknown>)
 
 /** Everything the admin panel shows: what is public, what could be, the cover and the texts. */
 export function getSiteAdmin() {
-  const routes = tripRows().map(t => ({
+  const now = Date.now();
+  const all = tripRows('any').map(t => ({
     id: t.id, title: t.title, owner: t.owner, cycling: t.trip_type === 'cycling',
     start_date: t.start_date, published_at: t.published_at,
     ordered: t.site_order != null,
     slug: t.slug,
     site_title: t.site_title, site_description: t.site_description, site_cover: t.site_cover,
     trip_title: t.trip_title, trip_description: t.trip_description, trip_cover: t.trip_cover,
+    state: stateOf(t, now), publish_at: t.site_publish_at,
   }));
+  // On the site now, in their order; then what is coming, soonest first; then drafts.
+  const routes = all.filter(r => r.state === 'published');
+  const scheduled = all.filter(r => r.state === 'scheduled').sort((a, b) => (a.publish_at ?? 0) - (b.publish_at ?? 0));
+  const drafts = all.filter(r => r.state === 'draft');
   const candidates = db.prepare(`
     SELECT t.id, t.title, u.username AS owner FROM trips t JOIN users u ON u.id = t.user_id
-    WHERE t.is_public = 0 AND COALESCE(t.is_archived, 0) = 0
+    WHERE t.is_public = 0 AND t.site_draft = 0 AND COALESCE(t.is_archived, 0) = 0
     ORDER BY t.id DESC LIMIT 500
   `).all() as { id: number; title: string; owner: string }[];
   const journals = db.prepare(`
@@ -404,6 +486,8 @@ export function getSiteAdmin() {
   }));
   return {
     routes,
+    scheduled,
+    drafts,
     candidates,
     journals: journals.map(j => ({ ...j, site_journal: j.site_journal === 1 })),
     stories,

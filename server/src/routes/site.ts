@@ -6,6 +6,7 @@ import type { AuthRequest } from '../types';
 import {
   getSiteHome, getSiteRoute, getSiteStory, isPublicTrip, sitePhotoOwner, setSiteJournal, clearSiteCache,
   getSiteAdmin, setSiteHero, setSiteRouteOrder, setSiteRoutePublic, setSiteTexts, setSiteRouteInfo, publicTripId,
+  setSiteRouteState, getSiteRoutePreview,
 } from '../services/siteService';
 import { buildTripGpx, gpxFilename } from '../services/tripGpxExport';
 import { streamPhoto } from '../services/memories/photoResolverService';
@@ -101,6 +102,23 @@ router.put('/admin/routes/:id/public-version', authenticate, adminOnly, (req: Re
   clearSiteCache();
   audit(req, 'site.route_version', String(req.params.id), { fields: Object.keys(r.saved) });
   res.json({ ok: true, ...r.saved });
+});
+
+// Borrador, programada, publicada o fuera de la web.
+router.put('/admin/routes/:id/state', authenticate, adminOnly, (req: Request, res: Response) => {
+  const r = setSiteRouteState(Number(req.params.id), req.body?.state, req.body?.at);
+  if ('error' in r) return res.status(r.status).json({ error: r.error });
+  clearSiteCache();
+  audit(req, 'site.route_state', String(req.params.id), { state: r.state, at: req.body?.at ?? null });
+  res.json(r);
+});
+
+// Vista previa: la página tal como la verá el público, también de un borrador o una programada.
+router.get('/admin/routes/:id/preview', authenticate, adminOnly, (req: Request, res: Response) => {
+  const data = getSiteRoutePreview(req.params.id);
+  if (!data) return res.status(404).json({ error: 'Not found' });
+  res.set('Cache-Control', 'no-store');
+  res.json(data);
 });
 
 router.put('/admin/routes/:id', authenticate, adminOnly, (req: Request, res: Response) => {
