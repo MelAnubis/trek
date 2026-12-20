@@ -3,6 +3,23 @@
 Formato: [versiones semánticas](https://semver.org/lang/es/). La versión visible en la app sale de `app/js/version.js`.
 
 
+## [1.10.0] — 2026-12-20
+
+### Rutas largas por zonas densas: mapas legibles
+- **Selección recomendada con límite.** En la costa gallega una ruta de 200 km tenía 414 poblaciones recomendadas y el mapa era una maraña de rótulos. Ahora, si pasan de 40, se aclaran: de cada entorno se queda la más importante (final de etapa, monumento del catálogo, ciudad, villa, patrimonio, población, cercanía), con la separación justa para no pasar del límite. Las ciudades se quedan siempre. En rutas poco densas no cambia nada (Arévalo sigue con sus 8). «Recomendadas» usa la misma regla.
+- **Omitir lo que no cabe** (nueva opción, activada). Las poblaciones se colocan por orden de importancia; si una ya no tiene sitio libre (más de un tercio tapado), no se dibuja encima de otras. La lista la marca como «sin sitio» y un aviso dice cuáles son. Los finales de etapa se dibujan siempre.
+- Las composiciones guardadas antes se abren con la opción desactivada, para que se vean igual que cuando se guardaron.
+
+## [1.9.1] — 2026-12-20
+
+### Rutas largas y OpenStreetMap
+- Las rutas largas (p. ej. Porto → Santiago, ~200 km) fallaban con «No se pudo consultar OpenStreetMap: Failed to fetch»: la consulta única pasaba de 85 MB y Overpass no la terminaba ni en 5 minutos. Ahora se trocea en zonas de 0,25° como mucho (la costa, aparte) y se piden de una en una; cada zona pesa unos pocos MB.
+- En rutas en diagonal no se piden las zonas que quedan lejos del trazado.
+- Si los servidores están ocupados (429/504), se espera y se reintenta la zona (4, 12, 30 y 60 s). El estado dice qué zona se está pidiendo.
+- El error dice qué falló en cada servidor, no solo el último.
+- El servidor guarda cada zona en su caché (así «Volver a consultar OSM» retoma donde se quedó), descarta las respuestas que Overpass corta por tiempo o memoria, las guarda en JSON compacto y las envía comprimidas.
+- Nueva instancia de respaldo: maps.mail.ru.
+
 ## [1.9.0] — 2026-11-25
 
 ### Estilos contemporáneos

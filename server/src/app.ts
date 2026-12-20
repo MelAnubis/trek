@@ -150,6 +150,8 @@ export function createApp(): express.Application {
         connectSrc: [
           "'self'", "ws:", "wss:",
           "https://nominatim.openstreetmap.org", "https://overpass-api.de",
+          // Arte: si el proxy del servidor falla, el navegador prueba otras instancias de Overpass.
+          "https://maps.mail.ru", "https://overpass.kumi.systems",
           "https://places.googleapis.com", "https://api.openweathermap.org",
           "https://en.wikipedia.org", "https://commons.wikimedia.org",
           "https://*.basemaps.cartocdn.com", "https://*.tile.openstreetmap.org",

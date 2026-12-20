@@ -79,6 +79,8 @@ a{color:var(--accent)}
 .town-head input[type=checkbox]{width:18px;height:18px}
 .town-name{font-weight:600;flex:1;min-width:0}
 .town-meta{font-size:12px;color:var(--text-muted);white-space:nowrap}
+.town.nofit .town-name{text-decoration:underline dotted var(--text-muted)}
+.nofit-tag{font-size:11px;padding:1px 6px;border-radius:8px;background:#f3e2c7;color:#7a4b12;white-space:nowrap;margin-left:4px}
 .town select{width:100%;margin-top:6px}
 .town .src{font-size:11.5px;color:var(--text-muted);margin-top:4px}
 .badge{display:inline-block;font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:99px;background:var(--accent);color:var(--accent-text);letter-spacing:.02em;vertical-align:1px}

@@ -2,25 +2,44 @@
 import { haversine, normalizeName } from './geo.js';
 
 const ENDPOINTS = [
-  './api/overpass',                              // proxy nginx del contenedor (con caché)
+  './api/overpass',                              // proxy del servidor de Trek (con caché por zona)
   'https://overpass-api.de/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
 ];
 
-const cache = new Map();
+// Lado máximo de cada zona (grados). Una ruta larga (Porto → Santiago, ~200 km) en una sola
+// consulta pasaba de 85 MB y Overpass no la terminaba: troceada, cada zona pesa unos pocos MB.
+export const TILE_DEG = 0.25;
+// Una zona se pide solo si la ruta pasa a menos de esto (grados) de ella.
+const TILE_ROUTE_MARGIN = 0.12;
+// Las instancias públicas cortan las ráfagas (429, o 504 al instante en la segunda petición
+// simultánea): las zonas van de una en una y, si una falla, se espera y se reintenta.
+const RETRY_WAITS = [4000, 12000, 30000, 60000];
 
-export function buildQuery(b) {
-  const bb = `${b.minLat.toFixed(5)},${b.minLon.toFixed(5)},${b.maxLat.toFixed(5)},${b.maxLon.toFixed(5)}`;
-  // la costa se pide con mucho margen: para cerrar el mar hace falta que cruce el recuadro entero
+const cache = new Map();
+// Zonas ya descargadas de una consulta que aún no ha terminado: al reintentar no se repiten.
+const zoneCache = new Map();
+
+const bboxStr = (b) => `${b.minLat.toFixed(5)},${b.minLon.toFixed(5)},${b.maxLat.toFixed(5)},${b.maxLon.toFixed(5)}`;
+
+/** Costa y nombres de mares: con mucho margen, para cerrar el mar hace falta que cruce el recuadro entero. */
+export function buildCoastQuery(b) {
   const dLat = 0.3, dLon = 0.4;
-  const big = `${(b.minLat - dLat).toFixed(5)},${(b.minLon - dLon).toFixed(5)},${(b.maxLat + dLat).toFixed(5)},${(b.maxLon + dLon).toFixed(5)}`;
+  const big = bboxStr({ minLat: b.minLat - dLat, minLon: b.minLon - dLon, maxLat: b.maxLat + dLat, maxLon: b.maxLon + dLon });
   return `[out:json][timeout:120];
 way["natural"="coastline"](${big});
 out geom;
 node["place"~"^(sea|ocean)$"]["name"](${big});
 out body;
-node["natural"="bay"]["name"](${bb});
-out body;
+node["natural"="bay"]["name"](${bboxStr(b)});
+out body;`;
+}
+
+/** Todo lo demás (poblaciones, patrimonio, agua, bosques, carreteras…) de una zona. */
+export function buildTileQuery(b) {
+  const bb = bboxStr(b);
+  return `[out:json][timeout:120];
 node["place"~"^(city|town|village|hamlet)$"](${bb});
 out body;
 (
@@ -59,13 +78,52 @@ out geom;
 out body;`;
 }
 
-export async function fetchOSM(bbox, { signal, onStatus } = {}) {
-  const query = buildQuery(bbox);
-  if (cache.has(query)) return cache.get(query);
-  let lastErr = null;
+/** Consulta única de antes (costa + detalle); se conserva para pruebas y depuración. */
+export function buildQuery(b) {
+  return buildCoastQuery(b) + '\n' + buildTileQuery(b).replace('[out:json][timeout:120];\n', '');
+}
+
+/**
+ * Trocea el recuadro en zonas de TILE_DEG como mucho, todas del mismo tamaño.
+ * Con `points` ([{lat,lon}]) se descartan las zonas lejos de la ruta (rutas en diagonal).
+ */
+export function tileBbox(b, points = null, step = TILE_DEG) {
+  const nLat = Math.max(1, Math.ceil((b.maxLat - b.minLat) / step - 1e-9));
+  const nLon = Math.max(1, Math.ceil((b.maxLon - b.minLon) / step - 1e-9));
+  const hLat = (b.maxLat - b.minLat) / nLat, hLon = (b.maxLon - b.minLon) / nLon;
+  const tiles = [];
+  for (let i = 0; i < nLat; i++) {
+    for (let j = 0; j < nLon; j++) {
+      const t = {
+        minLat: b.minLat + i * hLat, maxLat: i === nLat - 1 ? b.maxLat : b.minLat + (i + 1) * hLat,
+        minLon: b.minLon + j * hLon, maxLon: j === nLon - 1 ? b.maxLon : b.minLon + (j + 1) * hLon,
+      };
+      if (points && points.length) {
+        const m = TILE_ROUTE_MARGIN;
+        const near = points.some((p) => p.lat >= t.minLat - m && p.lat <= t.maxLat + m && p.lon >= t.minLon - m && p.lon <= t.maxLon + m);
+        if (!near) continue;
+      }
+      tiles.push(t);
+    }
+  }
+  return tiles;
+}
+
+function sleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(resolve, ms);
+    if (signal) signal.addEventListener('abort', () => { clearTimeout(t); reject(signal.reason || Object.assign(new Error('abortado'), { name: 'AbortError' })); }, { once: true });
+  });
+}
+
+const hostOf = (url) => (url.startsWith('.') ? 'servidor local' : new URL(url).host);
+
+/** Una consulta, probando cada servidor por orden. Devuelve el JSON de Overpass. */
+async function overpass(query, { signal, onTry } = {}) {
+  const errors = [];
   for (const url of ENDPOINTS) {
     try {
-      onStatus && onStatus(`Consultando OpenStreetMap (${url.startsWith('.') ? 'servidor local' : new URL(url).host})…`);
+      onTry && onTry(url);
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
@@ -74,18 +132,72 @@ export async function fetchOSM(bbox, { signal, onStatus } = {}) {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
-      if (!json || !Array.isArray(json.elements)) throw new Error('Respuesta no válida');
-      const data = classify(json.elements);
-      data.source = url;
-      data.timestamp = json.osm3s && json.osm3s.timestamp_osm_base;
-      cache.set(query, data);
-      return data;
+      if (!json || !Array.isArray(json.elements)) throw new Error('respuesta no válida');
+      if (json.remark && /runtime error|timed out|out of memory/i.test(json.remark)) throw new Error('Overpass no terminó la consulta');
+      json.source = url;
+      return json;
     } catch (e) {
       if (e.name === 'AbortError') throw e;
-      lastErr = e;
+      errors.push(`${hostOf(url)}: ${e.message}`);
     }
   }
-  throw new Error('No se pudo consultar OpenStreetMap: ' + (lastErr ? lastErr.message : 'sin respuesta'));
+  const err = new Error(errors.join(' · ') || 'sin respuesta');
+  err.attempts = errors;
+  throw err;
+}
+
+/**
+ * Datos de OSM de un recuadro. La consulta se trocea en zonas (y la costa aparte) para que
+ * ninguna pese demasiado; se piden de una en una y el servidor guarda cada una, así que
+ * «Volver a consultar OSM» retoma donde se quedó. Si una zona falla tras los reintentos,
+ * no se dibuja nada a medias.
+ */
+export async function fetchOSM(bbox, { signal, onStatus, points = null } = {}) {
+  const tiles = tileBbox(bbox, points);
+  const key = bboxStr(bbox) + '|' + tiles.map(bboxStr).join(';');
+  if (cache.has(key)) return cache.get(key);
+  const jobs = [{ label: 'costa', query: buildCoastQuery(bbox) }, ...tiles.map((t, i) => ({ label: `zona ${i + 1}/${tiles.length}`, query: buildTileQuery(t) }))];
+  const results = new Array(jobs.length);
+  const report = (i, extra = '') => onStatus && onStatus(`Consultando OpenStreetMap: ${jobs[i].label}${extra} (${i}/${jobs.length} listas)…`);
+  for (let i = 0; i < jobs.length; i++) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        report(i);
+        results[i] = zoneCache.get(jobs[i].query) || await overpass(jobs[i].query, {
+          signal,
+          onTry: (url) => { if (!url.startsWith('.')) report(i, ` vía ${hostOf(url)}`); },
+        });
+        zoneCache.set(jobs[i].query, results[i]);
+        break;
+      } catch (e) {
+        if (e.name === 'AbortError' || attempt >= RETRY_WAITS.length) {
+          if (e.name === 'AbortError') throw e;
+          throw new Error(`No se pudo consultar OpenStreetMap — ${jobs[i].label}: ${e.message}`);
+        }
+        report(i, `: servidores ocupados, reintento en ${RETRY_WAITS[attempt] / 1000} s`);
+        await sleep(RETRY_WAITS[attempt], signal);
+      }
+    }
+  }
+  for (const j of jobs) zoneCache.delete(j.query);
+  // Una vía que cruza el borde entre dos zonas llega en ambas: se queda una.
+  const seen = new Set();
+  const elements = [];
+  for (const r of results) {
+    for (const el of r.elements) {
+      const k = el.type + el.id;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      elements.push(el);
+    }
+  }
+  const data = classify(elements);
+  data.source = [...new Set(results.map((r) => r.source))].join(', ');
+  const stamps = results.map((r) => r.osm3s && r.osm3s.timestamp_osm_base).filter(Boolean).sort();
+  data.timestamp = stamps[0] || null;
+  data.zones = tiles.length;
+  cache.set(key, data);
+  return data;
 }
 
 function centerOf(el) {

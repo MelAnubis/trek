@@ -19,6 +19,7 @@
 import express, { NextFunction, Request, Response } from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import { authenticate } from '../middleware/auth';
 import type { AuthRequest } from '../types';
 import { checkPermission } from '../services/permissions';
@@ -68,7 +69,15 @@ router.post('/api/overpass', async (req: Request, res: Response) => {
     res.setHeader('X-Cache', cache);
     res.setHeader('Cache-Control', 'no-store');
     res.type('application/json');
-    fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
+    const src = fs.createReadStream(file).on('error', () => res.destroy());
+    // Varios MB de JSON por zona: comprimido viaja ~10 veces más ligero.
+    if (/\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))) {
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      src.pipe(zlib.createGzip({ level: 6 })).on('error', () => res.destroy()).pipe(res);
+    } else {
+      src.pipe(res);
+    }
   } catch (e) {
     res.status(502).json({ error: 'OpenStreetMap no responde', detail: e instanceof Error ? e.message : undefined });
   }
