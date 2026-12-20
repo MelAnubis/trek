@@ -2,7 +2,7 @@ import { VERSION } from './version.js';
 import { parseGPX, allSegments, countPoints } from './gpx.js';
 import { bboxOf, expandBbox, profileOf, haversine, nearestOnRoute, hashString } from './geo.js';
 import { fetchOSM, KIND_LABEL } from './osm.js';
-import { buildTowns, autoChoice, chosenMonument, setImageCredits } from './heritage.js';
+import { buildTowns, autoChoice, chosenMonument, setImageCredits, recommendSelection } from './heritage.js';
 import { pickerSections, openPicker, thumbSvg } from './picker.js';
 import { renderMap, mapExtent, thumbDefs, FORMATS, ROUTE_COLORS, STYLES, CLASSIC_SUGGEST } from './render.js';
 import { buildRelief } from './relief.js';
@@ -17,7 +17,7 @@ import { snapshot, checkProject, applyTownState, saveProject, getProject, delete
 
 const $ = (id) => document.getElementById(id);
 const state = { raw: null, fileName: null, model: null, osm: null, towns: [], catalog: [], result: null, report: null, maxDist: 3000, abort: null };
-const OPT_IDS = ['credits', 'style', 'layout', 'campina', 'showWater', 'showUrban', 'showRelief', 'format', 'routeColor', 'monumentScale', 'showWoods', 'showRivers', 'showRoads', 'showRails', 'showPeaks', 'showPasses', 'showProfile', 'showCompass', 'showKm', 'showArrows', 'showMonumentNames',
+const OPT_IDS = ['credits', 'style', 'layout', 'campina', 'showWater', 'showUrban', 'showRelief', 'format', 'routeColor', 'monumentScale', 'showWoods', 'showRivers', 'showRoads', 'showRails', 'showPeaks', 'showPasses', 'showProfile', 'showCompass', 'showKm', 'showArrows', 'showMonumentNames', 'declutter',
   ...Object.keys(FONT_ROLES).map((r) => 'font_' + r), ...Object.keys(FONT_SIZES)];
 
 // selectores de tipografía y tamaños de letra
@@ -243,6 +243,24 @@ function offlineTowns() {
 
 // ——— lista de poblaciones ———
 const PLACE = { city: 'ciudad', town: 'villa', village: 'pueblo', hamlet: 'aldea', poi: 'en el campo' };
+// Poblaciones seleccionadas que el último mapa no ha podido dibujar por falta de sitio.
+function showHidden(hidden) {
+  const ids = new Set(hidden.map((h) => h.id));
+  for (const li of $('towns').querySelectorAll('li.town')) {
+    const on = ids.has(li.dataset.id);
+    li.classList.toggle('nofit', on);
+    const tag = li.querySelector('.nofit-tag');
+    if (on && !tag) li.querySelector('.town-head').insertAdjacentHTML('beforeend', '<span class="nofit-tag" title="Seleccionada, pero sin sitio libre en el mapa: no se dibuja">sin sitio</span>');
+    else if (!on && tag) tag.remove();
+  }
+  const note = $('towns-hidden');
+  note.hidden = !hidden.length;
+  if (hidden.length) {
+    const names = hidden.slice(0, 8).map((h) => h.name).join(', ') + (hidden.length > 8 ? '…' : '');
+    note.textContent = `${hidden.length} seleccionada(s) no caben sin taparse y no se dibujan: ${names}. Desmarca otras cercanas, cambia el formato o desactiva «Omitir lo que no cabe».`;
+  }
+}
+
 function renderTowns() {
   const ul = $('towns');
   ul.innerHTML = '';
@@ -251,6 +269,7 @@ function renderTowns() {
   for (const t of visible) {
     const li = document.createElement('li');
     li.className = 'town' + (t.selected ? '' : ' off');
+    li.dataset.id = t.id;
     const dist = t.crossed ? 'la ruta pasa por aquí' : `a ${(t.dist / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} km`;
     const nearTxt = t.place === 'poi' && t.nearTown ? ` · cerca de ${t.nearTown}` : '';
     li.innerHTML = `<div class="town-head"><input type="checkbox" ${t.selected ? 'checked' : ''} aria-label="Incluir ${t.name}"><span class="town-name">${t.name}</span><span class="town-meta">km ${(t.along / 1000).toFixed(0)} · ${PLACE[t.place] || t.place}</span></div>
@@ -333,6 +352,7 @@ function renderTowns() {
     li.append(pick, src, ask, se);
     ul.append(li);
   }
+  if (state.result) showHidden(state.result.hidden || []);
 }
 
 $('maxdist').addEventListener('input', (e) => {
@@ -393,11 +413,8 @@ $('ask-all').addEventListener('click', () => {
 $('towns-tools').addEventListener('click', (e) => {
   const mode = e.target.dataset.sel;
   if (!mode) return;
-  for (const t of state.towns) {
-    if (mode === 'none') t.selected = false;
-    else if (mode === 'all') t.selected = t.dist <= state.maxDist;
-    else t.selected = t.dist <= ({ city: 3500, town: 2500, village: 1500, hamlet: 400 }[t.place] || 1500) && (t.place !== 'hamlet' || t.dist < 250);
-  }
+  if (mode === 'rel') recommendSelection(state.towns, profileOf(allSegments(state.model)).total);
+  else for (const t of state.towns) t.selected = mode === 'all' ? t.dist <= state.maxDist : false;
   renderTowns();
   draw();
 });
@@ -524,6 +541,7 @@ async function drawNow() {
     return;
   }
   state.result = result;
+  showHidden(result.hidden || []);
   try {
     await showPreview(result, opts, seq);
   } catch (e) {
@@ -710,7 +728,8 @@ async function openComposition(p) {
   try { model = parseGPX(p.gpx.texto); } catch (e) { toast('No se pudo leer el GPX de la composición: ' + e.message, 5000); return; }
   if (state.abort) state.abort.abort();
   state.raw = p.gpx.texto; state.fileName = p.gpx.nombre; state.model = model; state.osm = null; state.towns = []; state.relief = null;
-  applyOpts(p.opciones, p.extra);
+  // guardadas antes de «Omitir lo que no cabe» (1.10.0): se abren como se guardaron
+  applyOpts({ declutter: false, ...p.opciones }, p.extra);
   comp.id = p.id; comp.nombre = p.nombre;
   showStats();
   await loadOSM({ osm: p.osm, pueblos: p.pueblos });

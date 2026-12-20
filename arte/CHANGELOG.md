@@ -3,6 +3,13 @@
 Formato: [versiones semánticas](https://semver.org/lang/es/). La versión visible en la app sale de `app/js/version.js`.
 
 
+## [1.10.0] — 2026-12-20
+
+### Rutas largas por zonas densas: mapas legibles
+- **Selección recomendada con límite.** En la costa gallega una ruta de 200 km tenía 414 poblaciones recomendadas y el mapa era una maraña de rótulos. Ahora, si pasan de 40, se aclaran: de cada entorno se queda la más importante (final de etapa, monumento del catálogo, ciudad, villa, patrimonio, población, cercanía), con la separación justa para no pasar del límite. Las ciudades se quedan siempre. En rutas poco densas no cambia nada (Arévalo sigue con sus 8). «Recomendadas» usa la misma regla.
+- **Omitir lo que no cabe** (nueva opción, activada). Las poblaciones se colocan por orden de importancia; si una ya no tiene sitio libre (más de un tercio tapado), no se dibuja encima de otras. La lista la marca como «sin sitio» y un aviso dice cuáles son. Los finales de etapa se dibujan siempre.
+- Las composiciones guardadas antes se abren con la opción desactivada, para que se vean igual que cuando se guardaron.
+
 ## [1.9.1] — 2026-12-20
 
 ### Rutas largas y OpenStreetMap

@@ -80,6 +80,7 @@
         <label><input type="checkbox" id="showKm" checked> Hitos km</label>
         <label><input type="checkbox" id="showArrows" checked> Sentido</label>
         <label><input type="checkbox" id="showMonumentNames" checked> Nombres de monumentos</label>
+        <label title="Si una población seleccionada no tiene sitio libre, no se dibuja encima de otras (se avisa en la lista de poblaciones)"><input type="checkbox" id="declutter" checked> Omitir lo que no cabe</label>
         <label title="Parcelas y árboles inventados, solo ambientación"><input type="checkbox" id="campina"> Campiña decorativa (no es dato real)</label>
       </fieldset>
     </section>
@@ -99,6 +100,7 @@
         <button type="button" class="link" data-sel="none">Ninguna</button>
         <button type="button" class="link" id="ask-all" title="Abre una petición en GitHub con los monumentos seleccionados que aún no tienen dibujo propio">✏️ Pedir dibujos (todas)</button>
       </div>
+      <p class="status" id="towns-hidden" hidden></p>
       <ul class="towns" id="towns"></ul>
     </section>
 

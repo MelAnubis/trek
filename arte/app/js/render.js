@@ -5,7 +5,7 @@ import { VERSION } from './version.js';
 import { allSegments } from './gpx.js';
 import { bboxOf, expandBbox, makeProjection, profileOf, elevationStats, haversine, pointInPolygon, rng, hashString, nearestOnRoute } from './geo.js';
 import { PX_DECIMALS } from './integrity.js';
-import { chosenMonument } from './heritage.js';
+import { chosenMonument, townPriority } from './heritage.js';
 import { monumentDrawing, townDrawing, pineTree, roundTree, mountain, mountainPass, compassRose, PAL, setDrawStyle } from './illustrations.js';
 import { KIND_LABEL } from './osm.js';
 import { seaRings } from './coast.js';
@@ -474,7 +474,12 @@ export function renderMap(model, ctx) {
   // ——— colocación de monumentos (evitando tapar la ruta) ———
   const placedMonuments = [];
   const monTowns = [];
-  towns.forEach((t, idx) => {
+  // Primero las más importantes (finales de etapa, catálogo, ciudades…): si no hay sitio para
+  // todas, son las últimas las que se quedan fuera, no las que tocan por orden de paso.
+  const hidden = [];
+  const declutter = opts.declutter !== false;
+  const placeOrder = towns.map((t, idx) => ({ t, idx, p: townPriority(t) })).sort((a, b) => b.p - a.p || a.idx - b.idx);
+  placeOrder.forEach(({ t, idx }) => {
     const mon = chosenMonument(t);
     const anchorGeo = mon ? { lat: mon.lat, lon: mon.lon } : { lat: t.lat, lon: t.lon };
     const [ax, ay] = proj(anchorGeo.lat, anchorGeo.lon);
@@ -500,10 +505,20 @@ export function renderMap(model, ctx) {
         if (!best || score < best.score) best = { score, bx, by, r, lbl };
       }
     }
+    // Sin sitio libre (más de un tercio tapado por otros dibujos y rótulos, o fuera del mapa):
+    // se omite y se avisa, en vez de montarlo encima. Los finales de etapa se dibujan siempre.
+    if (declutter && !t.stageEnd) {
+      let covered = 0;
+      for (const o of occupied) covered += overlap(best.r, o) + overlap(best.lbl, o);
+      const area = best.r.w * best.r.h + best.lbl.w * best.lbl.h;
+      if (best.score >= 5000 || covered > area / 3) { hidden.push(t); return; }
+    }
     occupied.push(best.r, best.lbl);
     placedMonuments.push({ t, mon, drawing, sc, ax, ay, ...best, idx });
     if (mon) monTowns.push({ t, mon });
   });
+  placedMonuments.sort((a, b) => a.idx - b.idx);
+  monTowns.sort((a, b) => towns.indexOf(a.t) - towns.indexOf(b.t));
 
   // ——— capas ———
   let out = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${L.w} ${L.h}" width="${L.w}" height="${L.h}" data-generador="ESTODOBAJADA-arte" data-version="${VERSION}">`;
@@ -1058,6 +1073,8 @@ export function renderMap(model, ctx) {
     stats: { km: totalKm, up: stats ? stats.up : null, down: stats ? stats.down : null, min: stats ? stats.min : null, max: stats ? stats.max : null, circular },
     stages: stages ? stages.map((st) => ({ dia: st.n, km: st.km, desnivel: Math.round(st.up), poblaciones: st.names })) : null,
     credits: aiUsed.map(({ t, mon }) => ({ poblacion: t.name, monumento: mon.name, ...mon.aiCredit })),
+    // seleccionadas que no se han dibujado por falta de sitio (opción «declutter»)
+    hidden: hidden.map((t) => ({ id: t.id, name: t.label || t.name })),
     monuments: monTowns.map(({ t, mon }) => ({ town: t.name, name: mon.name, kind: KIND_LABEL[mon.kind] || mon.kind, specific: mon.specific, image: mon.image && ctx.images && ctx.images[mon.image] ? mon.image : null, source: mon.source })),
   };
 }

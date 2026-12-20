@@ -75,7 +75,6 @@ export function buildTowns(osm, profile, catalog) {
       };
     }
 
-    const rel = near.dist <= (ROUTE_NEAR[p.place] || 1000);
     let choice = 'none';
     if (catalogEntry) choice = 'cat';
     else if (heritage.length && heritage[0].score >= 50) choice = heritage[0].id;
@@ -85,7 +84,7 @@ export function buildTowns(osm, profile, catalog) {
       lat: p.lat, lon: p.lon,
       dist: near.dist, along: near.along, crossed: near.dist < 450,
       heritage, catalog: catalogEntry, choice,
-      selected: rel && (p.place !== 'hamlet' || near.dist < 250),
+      selected: false,   // lo decide recommendSelection al final
       label: p.name,
     });
   }
@@ -114,13 +113,58 @@ export function buildTowns(osm, profile, catalog) {
       heritage: [{ ...h, distToTown: 0 }],
       catalog: cat ? { ...cat, osmId: h.id, lat: h.lat, lon: h.lon, positionSource: 'OSM' } : null,
       choice: cat ? 'cat' : h.id,
-      selected: near.dist <= 800,
+      selected: false,
       label: cat ? (cat.rotulo || cat.monumento) : h.name,
       nearTown: closest ? `${closest.name} (${(cd / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} km)` : null,
     });
   }
   towns.sort((a, b) => a.along - b.along);
+  recommendSelection(towns, profile.total);
   return towns;
+}
+
+/** Cercanía a la ruta que hace «recomendable» una población, según su tipo. */
+export function isRelevant(t) {
+  if (t.place === 'poi') return t.dist <= 800;
+  return t.dist <= (ROUTE_NEAR[t.place] || 1500) && (t.place !== 'hamlet' || t.dist < 250);
+}
+
+/**
+ * Importancia de una población para el mapa: final de etapa, monumento del catálogo, tamaño,
+ * patrimonio con dibujo, población y cercanía a la ruta.
+ */
+export function townPriority(t) {
+  const rank = t.place === 'poi' ? 1.5 : (RANK[t.place] || 1);
+  const best = t.heritage && t.heritage[0] ? t.heritage[0].score : 0;
+  return (t.stageEnd ? 1000 : 0) + (t.catalog ? 160 : 0) + rank * 100 + Math.min(60, best * 0.6) +
+    (t.population ? Math.log10(t.population) * 8 : 0) + (t.crossed ? 25 : 0) - t.dist / 100;
+}
+
+// Cuántas poblaciones recomendadas caben a lo largo de una ruta sin amontonarse. El mapa
+// siempre encaja la ruta entera, así que el límite vale igual para 30 que para 300 km.
+export const RECOMMEND_MAX = 40;
+
+/**
+ * Marca como seleccionadas las poblaciones recomendadas. Si son más de RECOMMEND_MAX (rutas
+ * largas por zonas densas, como la costa gallega con cientos de aldeas junto al camino), se
+ * aclaran: de cada entorno se queda la más importante, con la separación mínima justa para no
+ * pasar del límite. Las ciudades y los finales de etapa se quedan siempre.
+ */
+export function recommendSelection(towns, total, max = RECOMMEND_MAX) {
+  const cand = towns.filter((t) => isRelevant(t) || t.stageEnd).sort((a, b) => townPriority(b) - townPriority(a));
+  const thin = (gap) => {
+    const kept = [];
+    for (const t of cand) {
+      if (gap && t.place !== 'city' && !t.stageEnd && kept.some((o) => haversine(o, t) < gap)) continue;
+      kept.push(t);
+    }
+    return kept;
+  };
+  let kept = thin(0);
+  for (let gap = (total || 0) / 400; kept.length > max && gap > 0 && gap < (total || 0); gap *= 1.25) kept = thin(gap);
+  const chosen = new Set(kept);
+  for (const t of towns) t.selected = chosen.has(t);
+  return kept.length;
 }
 
 // Créditos de la foto de referencia de cada acuarela del catálogo (por ruta del PNG), para
