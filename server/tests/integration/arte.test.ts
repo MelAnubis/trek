@@ -195,15 +195,42 @@ describe('Arte — app y datos', () => {
     const before = process.env.OVERPASS_URLS;
     try {
       delete process.env.OVERPASS_URLS;
-      expect(overpassEndpoints()).toEqual(['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']);
+      expect(overpassEndpoints()).toEqual(['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']);
       process.env.OVERPASS_URLS = ' https://overpass.nextgis.com/k/api/interpreter , https://overpass-api.de/api/interpreter,';
       expect(overpassEndpoints()).toEqual([
         'https://overpass.nextgis.com/k/api/interpreter',
         'https://overpass-api.de/api/interpreter',
+        'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
         'https://overpass.kumi.systems/api/interpreter',
       ]);
     } finally {
       if (before === undefined) delete process.env.OVERPASS_URLS; else process.env.OVERPASS_URLS = before;
+    }
+  });
+
+  it('ARTE-015 — Overpass: descarta respuestas cortadas, guarda JSON compacto y lo sirve con gzip', async () => {
+    const { user: admin } = createAdmin(testDb);
+    const cookie = authCookie(admin.id);
+    const pretty = JSON.stringify({ version: 0.6, elements: [{ type: 'node', id: 1, lat: 41, lon: -8, tags: { place: 'village', name: 'A' } }] }, null, 2);
+    const cut = JSON.stringify({ elements: [], remark: 'runtime error: Query timed out in "query" at line 3 after 120 seconds.' });
+    const calls: string[] = [];
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      calls.push(String(url));
+      return new Response(calls.length === 1 ? cut : pretty, { status: 200 });
+    });
+    try {
+      const query = `[out:json];node(41,-8,41.0${Date.now() % 1000},-7.9);out;`;
+      const res = await request(app).post('/api/arte/api/overpass').set('Cookie', cookie).set('Accept-Encoding', 'gzip')
+        .type('form').send({ data: query });
+      expect(res.status).toBe(200);
+      expect(res.headers['content-encoding']).toBe('gzip');
+      expect(res.body.elements).toHaveLength(1);
+      expect(calls).toHaveLength(2);          // la primera respuesta, cortada, no vale
+      const again = await request(app).post('/api/arte/api/overpass').set('Cookie', cookie).type('form').send({ data: query });
+      expect(again.headers['x-cache']).toBe('HIT');
+      expect(again.text).toBe(JSON.stringify(JSON.parse(pretty)));
+    } finally {
+      spy.mockRestore();
     }
   });
 });

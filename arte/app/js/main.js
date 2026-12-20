@@ -201,7 +201,7 @@ async function loadOSM(saved = null) {
   status.textContent = 'Consultando OpenStreetMap…';
   $('osm-actions').hidden = true;
   try {
-    state.osm = saved && saved.osm ? saved.osm : await fetchOSM(bbox, { signal: state.abort.signal, onStatus: (s) => { status.textContent = s; } });
+    state.osm = saved && saved.osm ? saved.osm : await fetchOSM(bbox, { points: pts, signal: state.abort.signal, onStatus: (s) => { status.textContent = s; } });
     const prof = profileOf(allSegments(state.model));
     state.towns = buildTowns(state.osm, prof, state.catalog);
     for (const t of state.towns) t.choice = autoChoice(t, kinds);

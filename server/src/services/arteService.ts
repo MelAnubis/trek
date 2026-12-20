@@ -30,6 +30,7 @@ const USER_AGENT = 'ESTODOBAJADA-arte/1.0 (mapas ilustrados de bikepacking)';
 
 const OVERPASS_PUBLIC = [
   'https://overpass-api.de/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
 ];
 
@@ -100,7 +101,8 @@ export function overpassQuery(query: string): Promise<{ file: string; cache: 'HI
             'User-Agent': USER_AGENT,
           },
           body: 'data=' + encodeURIComponent(query),
-          signal: AbortSignal.timeout(90_000),
+          // Con la consulta troceada en zonas cada una tarda segundos; 60 s × 4 servidores cabe en los 300 s del nginx.
+          signal: AbortSignal.timeout(60_000),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const buf = Buffer.from(await res.arrayBuffer());
@@ -108,7 +110,17 @@ export function overpassQuery(query: string): Promise<{ file: string; cache: 'HI
         // Overpass responde 200 con HTML cuando está saturado: solo se guarda JSON válido.
         const head = buf.subarray(0, 64).toString('utf8').trimStart();
         if (!head.startsWith('{')) throw new Error('respuesta no válida');
-        writeAtomic(file, buf);
+        // Overpass sangra el JSON: compacto ocupa casi la mitad. Si se cortó por tiempo o
+        // memoria, «remark» lo dice y la respuesta está incompleta: no se guarda.
+        let json: { elements?: unknown; remark?: string };
+        try {
+          json = JSON.parse(buf.toString('utf8'));
+        } catch {
+          throw new Error('respuesta no válida');
+        }
+        if (!Array.isArray(json.elements)) throw new Error('respuesta no válida');
+        if (json.remark && /runtime error|timed out|out of memory/i.test(json.remark)) throw new Error(`incompleta (${json.remark.slice(0, 120)})`);
+        writeAtomic(file, JSON.stringify(json));
         return { file, cache: 'MISS' as const };
       } catch (e) {
         lastErr = e;

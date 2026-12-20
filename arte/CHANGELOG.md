@@ -3,6 +3,16 @@
 Formato: [versiones semánticas](https://semver.org/lang/es/). La versión visible en la app sale de `app/js/version.js`.
 
 
+## [1.9.1] — 2026-12-20
+
+### Rutas largas y OpenStreetMap
+- Las rutas largas (p. ej. Porto → Santiago, ~200 km) fallaban con «No se pudo consultar OpenStreetMap: Failed to fetch»: la consulta única pasaba de 85 MB y Overpass no la terminaba ni en 5 minutos. Ahora se trocea en zonas de 0,25° como mucho (la costa, aparte) y se piden de una en una; cada zona pesa unos pocos MB.
+- En rutas en diagonal no se piden las zonas que quedan lejos del trazado.
+- Si los servidores están ocupados (429/504), se espera y se reintenta la zona (4, 12, 30 y 60 s). El estado dice qué zona se está pidiendo.
+- El error dice qué falló en cada servidor, no solo el último.
+- El servidor guarda cada zona en su caché (así «Volver a consultar OSM» retoma donde se quedó), descarta las respuestas que Overpass corta por tiempo o memoria, las guarda en JSON compacto y las envía comprimidas.
+- Nueva instancia de respaldo: maps.mail.ru.
+
 ## [1.9.0] — 2026-11-25
 
 ### Estilos contemporáneos
