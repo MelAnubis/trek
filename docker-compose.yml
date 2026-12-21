@@ -77,11 +77,11 @@ services:
       # repositorio de peticiones (puede ser el mismo). Sin él, el botón abre GitHub.
       - ARTE_PETICION_TOKEN=${ARTE_PETICION_TOKEN:-}
       # Repositorio y carpeta de los dibujos. Para volver al repositorio antiguo:
-      # ARTE_REPO=MelAnubis/estodobajada-arte y ARTE_SYNC_PREFIX=app/data/ en el .env.
+      # ARTE_REPO=MelAnubis/deprecated_estodobajada-arte y ARTE_SYNC_PREFIX=app/data/ en el .env.
       - ARTE_REPO=${ARTE_REPO:-MelAnubis/trek}
       - ARTE_SYNC_PREFIX=${ARTE_SYNC_PREFIX:-arte/app/data/}
       # Las peticiones (issues con rutas y lugares) siguen en el repositorio privado.
-      - ARTE_PETICION_REPO=${ARTE_PETICION_REPO:-MelAnubis/estodobajada-arte}
+      - ARTE_PETICION_REPO=${ARTE_PETICION_REPO:-MelAnubis/deprecated_estodobajada-arte}
       # ── Valhalla propio (5.7.29) ──────────────────────────────────────────
       # Ajuste a calles y caminos del tracking, rutas y alturas sin depender del servidor
       # público. Lo fuera del mapa construido (un viaje al extranjero) se pide al público.

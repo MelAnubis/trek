@@ -173,7 +173,7 @@ test('petición de dibujo: URL de issue con etiqueta y datos del monumento', asy
   const towns = buildTowns(osm, profileOf(m.lines.flatMap((l) => l.segments)), catalog);
   const coca = towns.find((t) => t.name === 'Coca');
   const u = new URL(requestUrl(coca, 'Arévalo circular'));
-  assert.equal(u.pathname, '/MelAnubis/estodobajada-arte/issues/new');
+  assert.equal(u.pathname, '/MelAnubis/deprecated_estodobajada-arte/issues/new');
   assert.equal(u.searchParams.get('labels'), 'dibujo');
   assert.equal(u.searchParams.get('title'), 'Dibujo: Castillo de Coca (Coca)');
   const body = u.searchParams.get('body');

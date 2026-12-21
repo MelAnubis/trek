@@ -2,7 +2,7 @@
 // ilustraciones, enviado por el servidor o, si no está configurado, abierto en GitHub ya rellenado.
 import { KIND_LABEL } from './osm.js';
 
-export const REPO = 'MelAnubis/estodobajada-arte';
+export const REPO = 'MelAnubis/deprecated_estodobajada-arte';
 const PLACE = { city: 'ciudad', town: 'villa', village: 'pueblo', hamlet: 'aldea', poi: 'en el campo' };
 
 export function osmUrl(id) {

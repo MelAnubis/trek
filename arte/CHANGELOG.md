@@ -3,6 +3,10 @@
 Formato: [versiones semánticas](https://semver.org/lang/es/). La versión visible en la app sale de `app/js/version.js`.
 
 
+## [1.10.2] — 2026-12-21
+
+- El repositorio privado de las peticiones de dibujo se llama ahora `MelAnubis/deprecated_estodobajada-arte`: lo usan el botón «Pedir dibujo» y `ARTE_PETICION_REPO` (GitHub redirigía el nombre antiguo, pero no conviene depender de eso).
+
 ## [1.10.1] — 2026-12-21
 
 ### Los dibujos pasan a Trek

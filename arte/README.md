@@ -26,7 +26,7 @@ defecto) o «Todos».
 ## Ilustraciones y catálogo
 
 Viven aquí, en `arte/app/data` (catálogo, dibujos vectoriales y PNG). Hasta el 21-12-2026
-estaban en el repositorio privado `MelAnubis/estodobajada-arte`; ahora la tarea nocturna los
+estaban en el repositorio privado `MelAnubis/deprecated_estodobajada-arte`; ahora la tarea nocturna los
 hace en Trek. Las **peticiones de dibujo** siguen siendo issues con la etiqueta `dibujo` de ese
 repositorio privado, porque Trek es público y las peticiones llevan rutas y lugares de Juanma. La
 imagen de Docker incluye la copia de `arte/app/data`, y con `ARTE_SYNC_TOKEN` el servidor trae
@@ -36,8 +36,8 @@ cada 10 minutos lo que cambie en `main`, sin reconstruir.
 |---|---|
 | `ARTE_SYNC_TOKEN` | Token de GitHub (Trek es público: vale uno que solo pueda leer). Activa la sincronización. |
 | `ARTE_PETICION_TOKEN` | Token con «Issues: Read and write» del repositorio de peticiones. Permite pedir dibujos sin salir de la app; sin él, el botón abre GitHub. |
-| `ARTE_PETICION_REPO` | Repositorio de las peticiones. `docker-compose.yml` pone `MelAnubis/estodobajada-arte` (privado); si falta, el de `ARTE_REPO`. |
-| `ARTE_REPO` | Repositorio de los dibujos. `docker-compose.yml` pone `MelAnubis/trek` (el código, si falta, `MelAnubis/estodobajada-arte`). |
+| `ARTE_PETICION_REPO` | Repositorio de las peticiones. `docker-compose.yml` pone `MelAnubis/deprecated_estodobajada-arte` (privado); si falta, el de `ARTE_REPO`. |
+| `ARTE_REPO` | Repositorio de los dibujos. `docker-compose.yml` pone `MelAnubis/trek` (el código, si falta, `MelAnubis/deprecated_estodobajada-arte`). |
 | `ARTE_SYNC_PREFIX` | Carpeta de ese repositorio que se sincroniza. `docker-compose.yml` pone `arte/app/data/` (el código, si falta, `app/data/`). |
 | `ARTE_SYNC_BRANCH` | Rama (por defecto `main`). |
 | `ARTE_SYNC_MINUTES` | Cada cuántos minutos sincroniza (por defecto 10). |

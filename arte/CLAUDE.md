@@ -3,7 +3,7 @@
 Módulo «Mapas ilustrados» de Trek (`/arte`). App web estática (HTML + módulos JS, sin
 compilación) en `arte/app/`, servida por el servidor de Trek bajo `/api/arte/` (ver
 `arte/README.md`). Desde el 21-12-2026 los datos (`arte/app/data`: catálogo, dibujos vectoriales
-y acuarelas) también viven aquí. En el repositorio antiguo y privado `MelAnubis/estodobajada-arte`
+y acuarelas) también viven aquí. En el repositorio antiguo y privado `MelAnubis/deprecated_estodobajada-arte`
 no se hace ningún commit ni push: solo se leen y se cierran sus issues de petición (ver abajo).
 
 Responder en español, conciso. Commits como Juanma (nombre y correo: los que indique la tarea
@@ -38,13 +38,13 @@ Despliegue: los cambios de `arte/app/data` llegan solos al servidor por la sincr
    con los ocho estilos (en los cuatro contemporáneos se recolorean solos a la paleta del estilo).
 
 ## «Atiende las peticiones de dibujo»
-Issues abiertos con la etiqueta `dibujo` del repositorio privado `MelAnubis/estodobajada-arte`
+Issues abiertos con la etiqueta `dibujo` del repositorio privado `MelAnubis/deprecated_estodobajada-arte`
 (los que ya tienen `ilustrado-ia` están resueltos). Trek es público: no copiar a Trek (commits,
 CHANGELOG, comentarios de código) los datos personales de las peticiones (rutas, km, notas);
 basta con el monumento, la población y las fuentes. Cada issue trae población, monumento, enlace OSM, coordenadas, notas y fotos
 opcionales, y al final un comentario `<!-- datos-peticion [...] -->` con JSON.
 
-1. Listar: `gh api "repos/MelAnubis/estodobajada-arte/issues?labels=dibujo&state=open"`.
+1. Listar: `gh api "repos/MelAnubis/deprecated_estodobajada-arte/issues?labels=dibujo&state=open"`.
 2. Por cada monumento:
    - Investigar en internet: qué es, época, materiales, número y forma de torres, cubiertas,
      vanos, rasgos que lo hacen reconocible. Usar al menos dos fuentes; si se contradicen o no
@@ -61,10 +61,10 @@ opcionales, y al final un comentario `<!-- datos-peticion [...] -->` con JSON.
    - Entrada en `arte/app/data/dibujos/indice.json`: `id`, `nombre` (legible), `tipo`,
      `poblacion`, `lat`, `lon`, `archivo`. El selector de la app usa tipo y posición para sugerirlo.
 3. Comprobar: `npm test` en `arte/` y una captura del dibujo en los estilos acuarela y sepia.
-4. Commit en Trek (con «Petición MelAnubis/estodobajada-arte#N»), subir versión de parche y
+4. Commit en Trek (con «Petición MelAnubis/deprecated_estodobajada-arte#N»), subir versión de parche y
    CHANGELOG, push a `main` de Trek.
 5. En cada issue atendido: comentar con una línea (versión de Arte y commit de Trek) y cerrarlo
-   (`gh api -X PATCH repos/MelAnubis/estodobajada-arte/issues/N -f state=closed`).
+   (`gh api -X PATCH repos/MelAnubis/deprecated_estodobajada-arte/issues/N -f state=closed`).
 
 Si un issue pide «usa mi PNG», solo se añade `"imagen": "monumentos/<fichero>"` a la entrada.
 

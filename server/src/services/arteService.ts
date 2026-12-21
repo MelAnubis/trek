@@ -160,8 +160,8 @@ export async function terrainTile(z: number, x: number, y: number): Promise<{ fi
 // ── Peticiones de dibujo ────────────────────────────────────────────────────
 
 function arteRepo(): string {
-  const repo = process.env.ARTE_REPO || process.env.PETICION_REPO || 'MelAnubis/estodobajada-arte';
-  return /^[\w.-]+\/[\w.-]+$/.test(repo) ? repo : 'MelAnubis/estodobajada-arte';
+  const repo = process.env.ARTE_REPO || process.env.PETICION_REPO || 'MelAnubis/deprecated_estodobajada-arte';
+  return /^[\w.-]+\/[\w.-]+$/.test(repo) ? repo : 'MelAnubis/deprecated_estodobajada-arte';
 }
 
 /**

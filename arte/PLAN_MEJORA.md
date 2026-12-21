@@ -9,14 +9,14 @@ siguiente entrega entera; al terminar, actualizar este fichero.
   (1.10.x); la serie 1.8.x del repo antiguo se cierra.
 - Servidor: variable `ARTE_SYNC_PREFIX`; `docker-compose.yml` apunta por defecto a
   `MelAnubis/trek` + `arte/app/data/`. Al cambiar de origen se descarta la copia sincronizada antigua.
-- Peticiones: siguen en el repo privado (Trek es público y en Trek los issues están desactivados).
-  `docker-compose.yml` pone `ARTE_PETICION_REPO=MelAnubis/estodobajada-arte`.
+- Peticiones: siguen en el repo privado (renombrado a `deprecated_estodobajada-arte`) (Trek es público y en Trek los issues están desactivados).
+  `docker-compose.yml` pone `ARTE_PETICION_REPO=MelAnubis/deprecated_estodobajada-arte`.
 - Última importación del ilustrador automático: commit 4636ba3 del repo antiguo (21-12-2026).
 - **Pendiente de Juanma** (recordarlo cada noche hasta que lo confirme aquí): en el VPS,
   `git pull && docker compose up -d --build` (si el `.env` tiene `ARTE_REPO`, quitarlo). Decidir si
   el flujo «Ilustrar peticiones de dibujo» se queda en el repo antiguo (hoy sigue subiendo allí sus
   acuarelas, que la tarea importa cada noche) o se apaga.
-- Petición abierta al migrar: estodobajada-arte#16, Puerta de la Fuerza (Sepúlveda); el
+- Petición abierta al migrar: deprecated_estodobajada-arte#16, Puerta de la Fuerza (Sepúlveda); el
   ilustrador automático no la identificó. Siguiente en atenderse.
 
 ## Inventario (2026-12-19, v1.8.24; tres entregas hechas a 2026-12-21)
