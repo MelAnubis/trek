@@ -4,7 +4,7 @@
  *
  *   · caché en disco de Overpass (30 días) y de las teselas de elevación (90 días)
  *   · peticiones de dibujo → issue en el repositorio de ilustraciones
- *   · sincronización de catálogo e ilustraciones (app/data) desde ese repositorio
+ *   · sincronización de catálogo e ilustraciones (ARTE_SYNC_PREFIX, por defecto app/data) desde ese repositorio
  *
  * La app en sí (HTML + módulos JS, sin compilar) vive en /arte/app del
  * repositorio y se sirve tal cual desde routes/arte.ts.
@@ -164,6 +164,15 @@ function arteRepo(): string {
   return /^[\w.-]+\/[\w.-]+$/.test(repo) ? repo : 'MelAnubis/estodobajada-arte';
 }
 
+/**
+ * Repositorio de las peticiones de dibujo (issues). Puede ser distinto del de los dibujos: Trek es
+ * público y las peticiones llevan rutas y lugares de Juanma, así que siguen en el privado.
+ */
+function requestRepo(): string {
+  const repo = (process.env.ARTE_PETICION_REPO || '').trim();
+  return /^[\w.-]+\/[\w.-]+$/.test(repo) ? repo : arteRepo();
+}
+
 function requestToken(): string {
   return (process.env.ARTE_PETICION_TOKEN || process.env.PETICION_TOKEN || '').trim();
 }
@@ -195,7 +204,7 @@ export interface DrawingRequest {
 
 /** Crea el issue con la etiqueta «dibujo». Devuelve el estado y el cuerpo que dio GitHub. */
 export async function createDrawingRequest(req: DrawingRequest): Promise<{ status: number; body: unknown }> {
-  const res = await fetch(`https://api.github.com/repos/${arteRepo()}/issues`, {
+  const res = await fetch(`https://api.github.com/repos/${requestRepo()}/issues`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${requestToken()}`,
@@ -220,10 +229,14 @@ export async function createDrawingRequest(req: DrawingRequest): Promise<{ statu
 
 interface Manifest {
   etag?: string;
+  /** repo@rama:carpeta de donde salió la copia; las anteriores a 2026-12 venían de estodobajada-arte. */
+  source?: string;
   files: Record<string, string>;
 }
 
-const SYNC_PREFIX = 'app/data/';
+const LEGACY_SYNC_SOURCE = 'MelAnubis/estodobajada-arte@main:app/data/';
+
+const DEFAULT_SYNC_PREFIX = 'app/data/';
 const SYNC_EXT = new Set(['.json', '.js', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.txt']);
 const SYNC_MAX_FILE = 12 * 1024 * 1024;
 const SYNC_MAX_FILES = 5000;
@@ -246,10 +259,24 @@ function loadManifest(): Manifest {
   return { files: {} };
 }
 
-/** Ruta relativa segura dentro de app/data, o null si no debe sincronizarse. */
-export function safeSyncPath(repoPath: string): string | null {
-  if (!repoPath.startsWith(SYNC_PREFIX)) return null;
-  const rel = repoPath.slice(SYNC_PREFIX.length);
+/**
+ * Carpeta del repositorio que se sincroniza: `app/data/` en estodobajada-arte (por defecto),
+ * `arte/app/data/` si ARTE_REPO es Trek. Un valor no válido vuelve al de por defecto.
+ */
+export function syncPrefix(): string {
+  const raw = (process.env.ARTE_SYNC_PREFIX || '').trim();
+  if (!raw) return DEFAULT_SYNC_PREFIX;
+  const p = raw.replace(/^\/+/, '');
+  const parts = p.split('/');
+  const ok = p.endsWith('/') && /^[\w./-]+$/.test(p)
+    && parts.slice(0, -1).every((x) => x !== '' && x !== '.' && x !== '..');
+  return ok ? p : DEFAULT_SYNC_PREFIX;
+}
+
+/** Ruta relativa segura dentro de la carpeta sincronizada, o null si no debe sincronizarse. */
+export function safeSyncPath(repoPath: string, prefix: string = syncPrefix()): string | null {
+  if (!repoPath.startsWith(prefix)) return null;
+  const rel = repoPath.slice(prefix.length);
   if (!rel || rel.includes('\\') || rel.includes('\0')) return null;
   const parts = rel.split('/');
   if (parts.some(p => p === '' || p === '.' || p === '..' || p.startsWith('.'))) return null;
@@ -271,7 +298,16 @@ export async function syncArteData(): Promise<{ changed: number; removed: number
   try {
     const repo = arteRepo();
     const branch = process.env.ARTE_SYNC_BRANCH || 'main';
-    const manifest = loadManifest();
+    const source = `${repo}@${branch}:${syncPrefix()}`;
+    let manifest = loadManifest();
+    // Si cambia el origen (p. ej. de estodobajada-arte a Trek), la copia anterior se borra ya:
+    // tiene prioridad sobre la incluida en la imagen y, sin acceso al origen nuevo, la taparía.
+    if ((manifest.source || LEGACY_SYNC_SOURCE) !== source) {
+      fs.rmSync(syncedDataDir, { recursive: true, force: true });
+      manifest = { files: {} };
+      writeAtomic(manifestFile, JSON.stringify({ source, files: {} } satisfies Manifest));
+      logInfo(`Arte sync: origen nuevo (${source}), se descarta la copia anterior`);
+    }
     const headers: Record<string, string> = {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
@@ -289,10 +325,11 @@ export async function syncArteData(): Promise<{ changed: number; removed: number
     const tree = (await treeRes.json()) as { tree?: { path: string; type: string; sha: string; size?: number }[]; truncated?: boolean };
     if (!Array.isArray(tree.tree)) throw new Error('árbol: respuesta no válida');
 
+    const prefix = syncPrefix();
     const wanted = new Map<string, string>();
     for (const e of tree.tree) {
       if (e.type !== 'blob' || (e.size ?? 0) > SYNC_MAX_FILE) continue;
-      const rel = safeSyncPath(e.path);
+      const rel = safeSyncPath(e.path, prefix);
       if (rel && wanted.size < SYNC_MAX_FILES) wanted.set(rel, e.sha);
     }
     // Un árbol truncado o vacío no puede borrar lo que ya teníamos.
@@ -335,7 +372,7 @@ export async function syncArteData(): Promise<{ changed: number; removed: number
 
     // Con fallos no se guarda el ETag: la próxima vuelta lo reintenta.
     const etag = failed === 0 ? treeRes.headers.get('etag') || undefined : undefined;
-    writeAtomic(manifestFile, JSON.stringify({ etag, files } satisfies Manifest));
+    writeAtomic(manifestFile, JSON.stringify({ etag, source, files } satisfies Manifest));
     if (changed || removed) logInfo(`Arte sync: ${changed} actualizados, ${removed} eliminados`);
     return { changed, removed };
   } catch (e) {

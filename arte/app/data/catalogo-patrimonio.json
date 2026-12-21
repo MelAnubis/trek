@@ -1,0 +1,550 @@
+{
+  "version": 1,
+  "descripcion": "Catálogo curado de patrimonio emblemático por localidad. Solo se aplica cuando OpenStreetMap confirma una población con ese nombre a menos de 'radio_km' del punto de referencia. La posición final del monumento se toma de OSM cuando el elemento aparece allí. Las entradas con \"suelto\": true son patrimonio fuera de un casco urbano (villas, ermitas, yacimientos): solo se muestran si OSM tiene un elemento con ese nombre a menos de 'radio_km', y se colocan en su posición OSM.",
+  "entradas": [
+    {
+      "id": "arevalo-castillo",
+      "poblacion": "Arévalo",
+      "provincia": "Ávila",
+      "lat": 41.0621,
+      "lon": -4.7213,
+      "radio_km": 6,
+      "monumento": "Castillo de Arévalo",
+      "tipo": "castillo",
+      "ilustracion": "castillo-arevalo",
+      "buscar_osm": [
+        "castillo de arevalo",
+        "castillo"
+      ],
+      "nota": "Fortaleza de los siglos XIV–XV en la confluencia del Adaja y el Arevalillo; gran torre del homenaje cilíndrica.",
+      "imagen": "monumentos/arevalo-castillo-de-arevalo.png",
+      "ilustracion_ia": {
+        "modelo": "cloudflare:@cf/black-forest-labs/flux-2-klein-4b",
+        "fecha": "2026-11-06",
+        "wikidata": "Q5757104",
+        "referencia": {
+          "fichero": "Castillo de Arévalo - panoramio.jpg",
+          "autor": "andresrueda",
+          "licencia": "CC BY 3.0",
+          "url": "https://commons.wikimedia.org/wiki/File:Castillo_de_Ar%C3%A9valo_-_panoramio.jpg"
+        }
+      }
+    },
+    {
+      "id": "coca-castillo",
+      "poblacion": "Coca",
+      "provincia": "Segovia",
+      "lat": 41.21515,
+      "lon": -4.52551,
+      "radio_km": 6,
+      "monumento": "Castillo de Coca",
+      "tipo": "castillo",
+      "ilustracion": "castillo-coca",
+      "buscar_osm": [
+        "castillo de coca",
+        "castillo"
+      ],
+      "nota": "Joya del gótico-mudéjar en ladrillo (s. XV): verdugadas de cal, garitas poligonales con pinjantes, doble recinto y foso con escarpa en talud."
+    },
+    {
+      "id": "medina-mota",
+      "poblacion": "Medina del Campo",
+      "provincia": "Valladolid",
+      "lat": 41.3115,
+      "lon": -4.9146,
+      "radio_km": 6,
+      "monumento": "Castillo de la Mota",
+      "tipo": "castillo",
+      "ilustracion": "castillo-mota",
+      "buscar_osm": [
+        "castillo de la mota",
+        "la mota",
+        "mota"
+      ],
+      "nota": "Castillo de ladrillo del s. XV con la gran torre del homenaje y barrera artillera.",
+      "imagen": "monumentos/medina-del-campo-castillo-de-la-mota.png",
+      "ilustracion_ia": {
+        "modelo": "cloudflare:@cf/black-forest-labs/flux-2-klein-4b",
+        "fecha": "2026-11-06",
+        "wikidata": "Q2969574",
+        "referencia": {
+          "fichero": "Castillo de la Mota 2021.jpg",
+          "autor": "Fernando",
+          "licencia": "CC BY-SA 4.0",
+          "url": "https://commons.wikimedia.org/wiki/File:Castillo_de_la_Mota_2021.jpg"
+        }
+      }
+    },
+    {
+      "id": "madrigal-murallas",
+      "poblacion": "Madrigal de las Altas Torres",
+      "provincia": "Ávila",
+      "lat": 41.0897,
+      "lon": -5.0003,
+      "radio_km": 6,
+      "monumento": "Murallas de Madrigal de las Altas Torres",
+      "tipo": "muralla",
+      "ilustracion": "murallas-madrigal",
+      "buscar_osm": [
+        "muralla",
+        "puerta de arevalo",
+        "puerta de medina",
+        "puerta de cantalapiedra",
+        "puerta de penaranda"
+      ],
+      "nota": "Recinto mudéjar casi circular de tapial y ladrillo, salpicado de torres que dan nombre a la villa."
+    },
+    {
+      "id": "olmedo-arco",
+      "poblacion": "Olmedo",
+      "provincia": "Valladolid",
+      "lat": 41.2878,
+      "lon": -4.6865,
+      "radio_km": 6,
+      "monumento": "Arco de San Miguel (murallas de Olmedo)",
+      "tipo": "puerta",
+      "ilustracion": "arco-olmedo",
+      "buscar_osm": [
+        "arco de san miguel",
+        "arco de la villa",
+        "arco"
+      ],
+      "nota": "Puerta gótico-mudéjar de la muralla: doble arco de medio punto de ladrillo sobre sillería, entre un cubo cuadrado y otro circular de mampostería rematados en dientes de sierra."
+    },
+    {
+      "id": "villas-romanas-almenara-puras",
+      "suelto": true,
+      "monumento": "Museo de las Villas Romanas",
+      "rotulo": "Villa romana de Almenara-Puras",
+      "municipios": "Almenara de Adaja y Puras",
+      "provincia": "Valladolid",
+      "lat": 41.189,
+      "lon": -4.664,
+      "radio_km": 3,
+      "tipo": "yacimiento",
+      "ilustracion": "villa-romana",
+      "buscar_osm": [
+        "villas romanas",
+        "villa romana",
+        "la calzadilla"
+      ],
+      "nota": "Villa bajoimperial (s. IV) con mosaicos, cubierta por el museo en la N-601. Premio Europa Nostra."
+    },
+    {
+      "id": "avila-murallas",
+      "poblacion": "Ávila",
+      "provincia": "Ávila",
+      "lat": 40.6564,
+      "lon": -4.6818,
+      "radio_km": 8,
+      "monumento": "Murallas de Ávila",
+      "tipo": "muralla",
+      "ilustracion": "murallas-avila",
+      "buscar_osm": [
+        "muralla de avila",
+        "murallas de avila",
+        "muralla"
+      ],
+      "nota": "Recinto románico completo con 87 cubos y 9 puertas."
+    },
+    {
+      "id": "segovia-acueducto",
+      "poblacion": "Segovia",
+      "provincia": "Segovia",
+      "lat": 40.9481,
+      "lon": -4.1184,
+      "radio_km": 8,
+      "monumento": "Acueducto de Segovia",
+      "tipo": "acueducto",
+      "ilustracion": "acueducto-segovia",
+      "buscar_osm": [
+        "acueducto de segovia",
+        "acueducto"
+      ],
+      "nota": "Acueducto romano de doble arquería en granito sin argamasa."
+    },
+    {
+      "id": "toledo-catedral",
+      "poblacion": "Toledo",
+      "provincia": "Toledo",
+      "lat": 39.857,
+      "lon": -4.0234,
+      "radio_km": 8,
+      "monumento": "Catedral Primada de Toledo",
+      "tipo": "catedral",
+      "ilustracion": "catedral-toledo",
+      "buscar_osm": [
+        "catedral primada",
+        "catedral de santa maria",
+        "catedral"
+      ],
+      "nota": "Gótico del s. XIII; torre con chapitel de tres coronas y cúpula de la capilla mozárabe."
+    },
+    {
+      "id": "cuellar-castillo",
+      "poblacion": "Cuéllar",
+      "provincia": "Segovia",
+      "lat": 41.401,
+      "lon": -4.315,
+      "radio_km": 6,
+      "monumento": "Castillo de Cuéllar",
+      "tipo": "castillo",
+      "ilustracion": "castillo-cuellar",
+      "buscar_osm": [
+        "castillo de cuellar",
+        "castillo"
+      ],
+      "nota": "Castillo-palacio de los duques de Alburquerque (s. XV-XVI) en lo alto de la villa: planta rectangular con tres torreones cilíndricos y uno cuadrado con un elevado arco de ladrillo mudéjar; fachada sur con esgrafiado de anillos y galería renacentista volada sobre grandes ménsulas; torre del homenaje cilíndrica de sillería, la más alta."
+    },
+    {
+      "id": "iscar-castillo",
+      "poblacion": "Íscar",
+      "provincia": "Valladolid",
+      "lat": 41.3646,
+      "lon": -4.5359,
+      "radio_km": 6,
+      "monumento": "Castillo de Íscar",
+      "tipo": "castillo",
+      "ilustracion": "castillo-iscar",
+      "buscar_osm": [
+        "castillo de iscar",
+        "castillo"
+      ]
+    },
+    {
+      "id": "portillo-castillo",
+      "poblacion": "Portillo",
+      "provincia": "Valladolid",
+      "lat": 41.4785,
+      "lon": -4.5891,
+      "radio_km": 6,
+      "monumento": "Castillo de Portillo",
+      "tipo": "castillo",
+      "ilustracion": "castillo-portillo",
+      "buscar_osm": [
+        "castillo de portillo",
+        "castillo"
+      ],
+      "nota": "Castillo de piedra del s. XV en lo alto del cerro: recinto interior con cubos y la austera torre del homenaje cuadrada (28 m) con matacán corrido, y barrera de 1470 con gruesos torreones cilíndricos."
+    },
+    {
+      "id": "penafiel-castillo",
+      "poblacion": "Peñafiel",
+      "provincia": "Valladolid",
+      "lat": 41.596,
+      "lon": -4.115,
+      "radio_km": 6,
+      "monumento": "Castillo de Peñafiel",
+      "tipo": "castillo",
+      "ilustracion": "castillo-penafiel",
+      "buscar_osm": [
+        "castillo de penafiel",
+        "castillo"
+      ]
+    },
+    {
+      "id": "simancas-castillo",
+      "poblacion": "Simancas",
+      "provincia": "Valladolid",
+      "lat": 41.5918,
+      "lon": -4.8274,
+      "radio_km": 6,
+      "monumento": "Castillo de Simancas (Archivo General)",
+      "tipo": "castillo",
+      "ilustracion": "castillo-simancas",
+      "buscar_osm": [
+        "castillo de simancas",
+        "archivo general",
+        "castillo"
+      ],
+      "nota": "Fortaleza de piedra de los Enríquez (s. XV), sede del Archivo General: barrera pentagonal almenada con cubos cilíndricos sobre un foso ancho en alambor, y el castillo-archivo con torres rematadas en punta (Felipe II) y la linterna acampanada de la Torre del Obispo."
+    },
+    {
+      "id": "tordesillas-santa-clara",
+      "poblacion": "Tordesillas",
+      "provincia": "Valladolid",
+      "lat": 41.5016,
+      "lon": -5.0003,
+      "radio_km": 6,
+      "monumento": "Real Monasterio de Santa Clara",
+      "tipo": "monasterio",
+      "ilustracion": "monasterio-santa-clara-tordesillas",
+      "buscar_osm": [
+        "santa clara",
+        "monasterio"
+      ],
+      "nota": "Fachada mudéjar del palacio de Alfonso XI (h. 1340): puerta adovelada, inscripción árabe, lápidas del Salado, ventana con parteluz y arcos lobulados y paño de sebka; iglesia gótica de ladrillo adosada."
+    },
+    {
+      "id": "espinosa-torre-velasco",
+      "poblacion": "Espinosa de los Monteros",
+      "provincia": "Burgos",
+      "lat": 43.0756,
+      "lon": -3.55717,
+      "radio_km": 4,
+      "monumento": "Castillo de los Velasco (Torre de la Riba)",
+      "tipo": "castillo",
+      "ilustracion": "torre-velasco-espinosa",
+      "buscar_osm": [
+        "torre de los velasco",
+        "castillo de los velasco",
+        "torre de la riba"
+      ],
+      "nota": "Torre esbelta de sillarejo y mampostería del siglo XV, almenada, con patín de subida al piso noble, fila de mechinales de una galería volada y antigua caballeriza adosada; BIC desde 1949."
+    },
+    {
+      "id": "logrono-redonda",
+      "poblacion": "Logroño",
+      "provincia": "La Rioja",
+      "lat": 42.4666,
+      "lon": -2.44518,
+      "radio_km": 8,
+      "monumento": "Concatedral de Santa María de la Redonda",
+      "tipo": "catedral",
+      "ilustracion": "redonda-logrono",
+      "buscar_osm": [
+        "santa maria de la redonda",
+        "la redonda",
+        "concatedral"
+      ],
+      "nota": "Templo gótico (1516–1538) con las torres gemelas barrocas de Martín de Beratúa (1748–1762; alto fuste de cubos superpuestos, campanario con vanos de medio punto, frontones rotos y óculos, linterna con pináculos y bolas) y la fachada en hornacina de Arbaiza: retablo de piedra bajo bóveda de horno."
+    },
+    {
+      "id": "requijada-vegas",
+      "suelto": true,
+      "monumento": "Iglesia de Nuestra Señora de las Vegas",
+      "rotulo": "Ermita de la Virgen de las Vegas",
+      "municipios": "Requijada (Santiuste de Pedraza)",
+      "provincia": "Segovia",
+      "lat": 41.11606,
+      "lon": -3.84636,
+      "radio_km": 2,
+      "tipo": "iglesia",
+      "ilustracion": "vegas-requijada",
+      "buscar_osm": [
+        "senora de las vegas",
+        "virgen de las vegas"
+      ],
+      "nota": "Románica (ss. XI–XIII), BIC: pórtico sur del s. XI con siete arcos muy peraltados sobre columnas pareadas y banco corrido, ábside central semicircular saliente y torre cuadrada sobre el ábside norte (cuerpo alto de 1756-1758).",
+      "imagen": "monumentos/iglesia-de-nuestra-senora-de-las-vegas-iglesia-de-nuestra-se.png",
+      "ilustracion_ia": {
+        "modelo": "cloudflare:@cf/black-forest-labs/flux-2-klein-4b",
+        "fecha": "2026-12-21",
+        "wikidata": "Q32160346",
+        "referencia": {
+          "fichero": "Requijada - Iglesia de Ntra. Sra. de las Vegas 1.jpg",
+          "autor": "Borjaanimal",
+          "licencia": "CC BY-SA 4.0",
+          "url": "https://commons.wikimedia.org/wiki/File:Requijada_-_Iglesia_de_Ntra._Sra._de_las_Vegas_1.jpg"
+        }
+      }
+    },
+    {
+      "id": "somo-adioses",
+      "poblacion": "Somo",
+      "provincia": "Cantabria",
+      "lat": 43.45192,
+      "lon": -3.74611,
+      "radio_km": 3,
+      "monumento": "Los Adioses",
+      "tipo": "monumento",
+      "ilustracion": "adioses-somo",
+      "buscar_osm": [
+        "los adioses",
+        "adioses"
+      ],
+      "nota": "Bronce de Javier Soto (1994) en el embarcadero: una joven mira al mar y agita un pañuelo despidiendo a quien zarpa."
+    },
+    {
+      "id": "girona-catedral-de-santa-maria-de-gerona",
+      "poblacion": "Girona",
+      "lat": 41.98751,
+      "lon": 2.82634,
+      "radio_km": 6,
+      "monumento": "Catedral de Santa María de Gerona",
+      "tipo": "catedral",
+      "ilustracion": "catedral",
+      "imagen": "monumentos/girona-catedral-de-santa-maria-de-gerona.png",
+      "ancho": 1.1,
+      "buscar_osm": [
+        "catedral de girona",
+        "catedral de santa maria de gerona"
+      ],
+      "nota": "La catedral de Santa María (en catalán: catedral de Santa Maria) es el principal templo católico de la ciudad española de Gerona, en Cataluña.",
+      "ilustracion_ia": {
+        "modelo": "cloudflare:@cf/black-forest-labs/flux-2-klein-4b",
+        "fecha": "2026-11-07",
+        "wikidata": "Q2261322",
+        "referencia": {
+          "fichero": "Girona Cathedral 2020.jpg",
+          "autor": "Fernando",
+          "licencia": "CC BY-SA 4.0",
+          "url": "https://commons.wikimedia.org/wiki/File:Girona_Cathedral_2020.jpg"
+        }
+      }
+    },
+    {
+      "id": "frias-castillo-de-frias",
+      "poblacion": "Frías",
+      "lat": 42.76228,
+      "lon": -3.29515,
+      "radio_km": 6,
+      "monumento": "Castillo de Frías",
+      "tipo": "castillo",
+      "ilustracion": "castillo-frias",
+      "imagen": "monumentos/frias-castillo-de-frias.png",
+      "ancho": 1.1,
+      "buscar_osm": [
+        "castillo de los duques de frias",
+        "castillo de frias"
+      ],
+      "nota": "El castillo de Frías, oficialmente castillo de los duques de Frías y también llamado castillo de los Velasco, se encuentra en la localidad de Frías en el norte de la provincia de Burgos en Castilla y León (España).",
+      "ilustracion_ia": {
+        "modelo": "cloudflare:@cf/black-forest-labs/flux-2-klein-4b",
+        "fecha": "2026-11-08",
+        "wikidata": "Q3757086",
+        "referencia": {
+          "fichero": "CastilloFríasDesdeElPueblo.jpg",
+          "autor": "Windwhistler",
+          "licencia": "CC BY-SA 4.0",
+          "url": "https://commons.wikimedia.org/wiki/File:CastilloFr%C3%ADasDesdeElPueblo.jpg"
+        }
+      }
+    },
+    {
+      "id": "ona-monasterio-de-san-salvador-de-ona",
+      "poblacion": "Oña",
+      "lat": 42.7337,
+      "lon": -3.4106,
+      "radio_km": 6,
+      "monumento": "Monasterio de San Salvador de Oña",
+      "tipo": "monasterio",
+      "ilustracion": "monasterio-ona",
+      "imagen": "monumentos/ona-monasterio-de-san-salvador-de-ona.png",
+      "ancho": 1.1,
+      "buscar_osm": [
+        "monasterio de san salvador de ona"
+      ],
+      "nota": "El monasterio de San Salvador de Oña se encuentra situado en la villa de Oña, (provincia de Burgos, en la comunidad autónoma de Castilla y León, España).",
+      "ilustracion_ia": {
+        "modelo": "cloudflare:@cf/black-forest-labs/flux-2-klein-4b",
+        "fecha": "2026-11-08",
+        "wikidata": "Q1226855",
+        "referencia": {
+          "fichero": "Monasterio de Oña--Exterior 1.JPG",
+          "autor": "Lancastermerrin88",
+          "licencia": "CC BY-SA 4.0",
+          "url": "https://commons.wikimedia.org/wiki/File:Monasterio_de_O%C3%B1a--Exterior_1.JPG"
+        }
+      }
+    },
+    {
+      "id": "cordoba-mezquita-catedral-de-cordoba",
+      "poblacion": "Córdoba",
+      "lat": 37.87902,
+      "lon": -4.77954,
+      "radio_km": 6,
+      "monumento": "Mezquita-catedral de Córdoba",
+      "tipo": "catedral",
+      "ilustracion": "catedral",
+      "imagen": "monumentos/cordoba-mezquita-catedral-de-cordoba.png",
+      "ancho": 1.1,
+      "buscar_osm": [
+        "mezquita catedral de cordoba"
+      ],
+      "nota": "La mezquita-catedral de Córdoba,​​​ conocida eclesiásticamente como catedral de Nuestra Señora de la Asunción​ y de forma popular como la Mezquita, es la catedral de la diócesis de Córdoba ubicada en la ciudad española d",
+      "ilustracion_ia": {
+        "modelo": "cloudflare:@cf/black-forest-labs/flux-2-klein-4b",
+        "fecha": "2026-11-08",
+        "wikidata": "Q33200",
+        "referencia": {
+          "fichero": "Mezquita de Córdoba desde el aire (Córdoba, España).jpg",
+          "autor": "Toni Castillo Quero",
+          "licencia": "CC BY-SA 2.0",
+          "url": "https://commons.wikimedia.org/wiki/File:Mezquita_de_C%C3%B3rdoba_desde_el_aire_(C%C3%B3rdoba,_Espa%C3%B1a).jpg"
+        }
+      }
+    },
+    {
+      "id": "ermita-de-san-tirso-y-san-bernabe-ermita-de-san-bernabe",
+      "suelto": true,
+      "lat": 43.03437,
+      "lon": -3.66291,
+      "radio_km": 3,
+      "monumento": "ermita de San Bernabé",
+      "tipo": "ermita",
+      "ilustracion": "ermita",
+      "imagen": "monumentos/ermita-de-san-tirso-y-san-bernabe-ermita-de-san-bernabe.png",
+      "ancho": 1.1,
+      "buscar_osm": [
+        "ermita de san tirso y san bernabe",
+        "ermita de san bernabe"
+      ],
+      "ilustracion_ia": {
+        "modelo": "cloudflare:@cf/black-forest-labs/flux-2-klein-4b",
+        "fecha": "2026-11-08",
+        "wikidata": "Q56651368",
+        "referencia": {
+          "fichero": "Ermita de San Bernabe (Merindad de Sotoscueva) - 008 (35905354074).jpg",
+          "autor": "Luis Rogelio HM",
+          "licencia": "CC BY-SA 2.0",
+          "url": "https://commons.wikimedia.org/wiki/File:Ermita_de_San_Bernabe_(Merindad_de_Sotoscueva)_-_008_(35905354074).jpg"
+        }
+      }
+    },
+    {
+      "id": "daroca-castillo-mayor",
+      "poblacion": "Daroca",
+      "lat": 41.11599,
+      "lon": -1.4121,
+      "radio_km": 6,
+      "monumento": "Castillo Mayor",
+      "tipo": "castillo",
+      "ilustracion": "castillo-mayor-daroca",
+      "imagen": "monumentos/daroca-castillo-mayor.png",
+      "ancho": 1.1,
+      "buscar_osm": [
+        "castillo mayor"
+      ],
+      "nota": "El Castillo Mayor o castillo de la Morica Encantada, se alza sobre un cerro desde el que domina la población de Daroca, a 83 kilómetros de Zaragoza.",
+      "ilustracion_ia": {
+        "modelo": "cloudflare:@cf/black-forest-labs/flux-2-klein-4b",
+        "fecha": "2026-12-10",
+        "wikidata": "Q5658720",
+        "referencia": {
+          "fichero": "Daroca - Ruinas del castillo mayor.jpg",
+          "autor": "ecelan",
+          "licencia": "CC BY 2.5",
+          "url": "https://commons.wikimedia.org/wiki/File:Daroca_-_Ruinas_del_castillo_mayor.jpg"
+        }
+      }
+    },
+    {
+      "id": "sotosalbos-iglesia-de-san-miguel",
+      "poblacion": "Sotosalbos",
+      "lat": 41.03508,
+      "lon": -3.94356,
+      "radio_km": 6,
+      "monumento": "iglesia de San Miguel",
+      "tipo": "iglesia",
+      "ilustracion": "iglesia",
+      "imagen": "monumentos/sotosalbos-iglesia-de-san-miguel.png",
+      "ancho": 1.1,
+      "buscar_osm": [
+        "iglesia de san miguel"
+      ],
+      "nota": "La iglesia de san Miguel es un templo católico dedicado a san Miguel Arcángel, sita en Sotosalbos, provincia de Segovia, comunidad autónoma de Castilla y León, España.",
+      "ilustracion_ia": {
+        "modelo": "cloudflare:@cf/black-forest-labs/flux-2-klein-4b",
+        "fecha": "2026-12-21",
+        "wikidata": "Q14541193",
+        "referencia": {
+          "fichero": "IglSotosalbos4 22.7.2003.jpg",
+          "autor": "No machine-readable author provided. Pelayo2 assumed (based on copyright claims).",
+          "licencia": "CC BY-SA 3.0",
+          "url": "https://commons.wikimedia.org/wiki/File:IglSotosalbos4_22.7.2003.jpg"
+        }
+      }
+    }
+  ]
+}

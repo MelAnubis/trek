@@ -1,0 +1,85 @@
+# Plan de mejora (tarea nocturna)
+
+Proyecto de varias noches para cuando no hay peticiones de dibujo abiertas. Cada noche, la
+siguiente entrega entera; al terminar, actualizar este fichero.
+
+## Migración a Trek (2026-12-21, Arte 1.10.1)
+- `app/data` de estodobajada-arte (último commit 4636ba3, v1.8.27 de datos) copiado a
+  `arte/app/data`; este plan y CLAUDE.md, adaptados a `arte/`. La versión de Arte sigue la de Trek
+  (1.10.x); la serie 1.8.x del repo antiguo se cierra.
+- Servidor: variable `ARTE_SYNC_PREFIX`; `docker-compose.yml` apunta por defecto a
+  `MelAnubis/trek` + `arte/app/data/`. Al cambiar de origen se descarta la copia sincronizada antigua.
+- Peticiones: siguen en el repo privado (Trek es público y en Trek los issues están desactivados).
+  `docker-compose.yml` pone `ARTE_PETICION_REPO=MelAnubis/estodobajada-arte`.
+- Última importación del ilustrador automático: commit 4636ba3 del repo antiguo (21-12-2026).
+- **Pendiente de Juanma** (recordarlo cada noche hasta que lo confirme aquí): en el VPS,
+  `git pull && docker compose up -d --build` (si el `.env` tiene `ARTE_REPO`, quitarlo). Decidir si
+  el flujo «Ilustrar peticiones de dibujo» se queda en el repo antiguo (hoy sigue subiendo allí sus
+  acuarelas, que la tarea importa cada noche) o se apaga.
+- Petición abierta al migrar: estodobajada-arte#16, Puerta de la Fuerza (Sepúlveda); el
+  ilustrador automático no la identificó. Siguiente en atenderse.
+
+## Inventario (2026-12-19, v1.8.24; tres entregas hechas a 2026-12-21)
+- Catálogo: 25 entradas. 19 con dibujo vectorial propio; 6 con dibujo tipológico
+  (`ilustracion` = `tipo`), todas resueltas por el ilustrador automático con una acuarela PNG de IA:
+  Girona (catedral), Frías (castillo), Oña (monasterio), Córdoba (mezquita-catedral),
+  ermita de San Bernabé (suelta, Ojo Guareña), Daroca (castillo Mayor).
+- Rutas GPX en el repo: solo `arte/app/samples/Arevalo_circular.gpx` (muestra).
+- Los dibujos genéricos (iglesia, ermita, castillo…) viven en `arte/app/js/illustrations.js`.
+  Desde la migración a Trek se pueden tocar desde esta misma tarea (exige reconstruir Trek).
+- Hasta el 18-12 hubo diez noches seguidas de retoques mínimos de dibujos ya hechos.
+
+## Proyectos valorados
+1. **Elegido — Dibujo vectorial propio para los seis monumentos que solo tienen acuarela IA.**
+   Son monumentos que Juanma pidió (salen en sus mapas reales). La acuarela PNG no cambia con los
+   estilos (en los contemporáneos se ve fuera de paleta) y es una interpretación de IA de una foto;
+   el respaldo actual es el castillo/catedral/monasterio genérico. Con dibujo propio, el monumento
+   tiene versión fiel en los ocho estilos y aparece en el selector. Seis entregas, una por noche.
+2. Familia de iglesias mudéjares de ladrillo (ábsides con arquerías ciegas) para los pueblos de
+   la Tierra de Arévalo, Olmedo, Cuéllar…: mucho impacto. Es código de los genéricos
+   (`illustrations.js`); ahora que la tarea trabaja en Trek ya se puede hacer (pide reconstruir).
+   Buen candidato para el siguiente proyecto.
+3. Dibujos propios de los monumentos de los pueblos de la ruta de muestra Arévalo circular: poco
+   impacto (es una muestra, no una ruta reciente de Juanma).
+
+## Entregas del proyecto 1
+Regla: la acuarela sigue siendo la ilustración automática (`imagen`); se cambia `ilustracion`
+del catálogo al id nuevo y se añade al índice. Al menos dos fuentes; lo no confirmado, de
+composición y anotado en la cabecera del módulo.
+
+| # | Monumento | Estado |
+|---|-----------|--------|
+| 1 | Castillo de Frías | **Hecho** 2026-12-19 (v1.8.25) — `castillo-frias.js` |
+| 2 | Monasterio de San Salvador de Oña | **Hecho** 2026-12-20 (v1.8.26) — `monasterio-ona.js` |
+| 3 | Castillo Mayor de Daroca | **Hecho** 2026-12-21 (v1.8.27) — `castillo-mayor-daroca.js` |
+| 4 | Ermita de San Bernabé (Ojo Guareña) | Siguiente |
+| 5 | Catedral de Girona | Pendiente |
+| 6 | Mezquita-catedral de Córdoba | Pendiente |
+
+## Notas y pendientes
+- Frías: las torrecillas sobre modillones de la torre solo las da terranostrum.es (y se ven en
+  fotos). Queda sin dibujar el puente medieval fortificado sobre el Ebro (está lejos del castillo).
+  La es.wikipedia no se pudo leer (permiso de WebFetch); si otra noche se puede, contrastar.
+- Oña (hecho, 2026-12-20): ninguna fuente textual describe la arquitectura de la portada (arco,
+  columnas, cuerpos, frontón); sí, con dos o más fuentes, la fachada del XVII con hornacinas y las
+  cuatro estatuas (nombres), la heráldica de los cuatro reinos, la torre o cubo de Adán a la
+  izquierda y la escalinata. La forma de la portada y la torre cuadrada siguen la composición de la
+  foto de Commons (vista a través de la acuarela IA, que es una interpretación): **pendiente de
+  contrastar** con fotos reales si otra noche se puede (Commons y uvadoc.uva.es, TFM sobre el
+  monasterio, no eran accesibles: proxy y antibots). Sin dibujar: espadaña de 1856 en la fachada
+  occidental de la iglesia (solo romanicodigital) y el «cubo del reloj» de la esquina (turismo CyL),
+  que quizá sea la propia torre de Adán (hipótesis).
+- Daroca (hecho, 2026-12-21): ruina consolidada. Con dos o más fuentes: edificio central
+  rectangular muy alterado con torreones cuadrangulares, mampostería, aljibe de planta cuadrada,
+  restos del edificio carlista, torre de Zoma algo apartada. Una sola fuente (caminodelcid): la torre
+  de base cuadrada con arco apuntado que preside, y muros de tapial. **Pendiente de contrastar**: si
+  la torre que preside es la de Zoma (se dibujan aparte), el alzado del aljibe y el perfil real de la
+  ruina; Commons y es.wikipedia no accesibles (url_not_found / permisos). No hubo fotos reales.
+- San Bernabé (siguiente): ermita excavada en la roca a la entrada de la cueva de Ojo Guareña
+  (Sotoscueva, Burgos), con pinturas murales; ver fachada (espadaña, porche, muro bajo la peña).
+  Fuentes: monumento natural Ojo Guareña (Junta CyL), es.wikipedia, románico digital, turismo
+  Merindades. Dibujo "suelto" (sin caserío).
+- Herramienta de captura usada (en Node: importar playwright desde
+  /opt/node-tools/node_modules/playwright/index.mjs): script que importa `illustrations.js` y `render.js`, carga los
+  dibujos, aplica `setDrawStyle(STYLES[st].draw)` y `thumbDefs(st)` y captura con Playwright
+  acuarela, sepia y tinta en una fila (no se guarda en el repo).

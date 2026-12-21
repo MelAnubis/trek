@@ -69,13 +69,19 @@ services:
       - SESSION_COOKIE_NAME=${SESSION_COOKIE_NAME:-trek_session}
       # ── Mapas ilustrados (Arte) ───────────────────────────────────────────
       # El módulo va dentro de Trek (menú «Mapas ilustrados»; quién lo ve: Admin → Permisos).
-      # Con este token (GitHub, solo lectura de «Contents» del repositorio de ilustraciones)
-      # Trek trae cada 10 min el catálogo y los dibujos nuevos; sin él usa los incluidos.
+      # Los dibujos y el catálogo viven en este repositorio (arte/app/data). Con un token de
+      # GitHub (vale cualquiera: Trek es público) Trek trae cada 10 min los dibujos nuevos sin
+      # reconstruir; sin él usa los incluidos en la imagen.
       - ARTE_SYNC_TOKEN=${ARTE_SYNC_TOKEN:-}
-      # Para pedir dibujos desde la app: token con permiso «Issues: Read and write»
-      # (puede ser el mismo). Sin él, el botón abre GitHub con la petición rellenada.
+      # Para pedir dibujos desde la app: token con permiso «Issues: Read and write» del
+      # repositorio de peticiones (puede ser el mismo). Sin él, el botón abre GitHub.
       - ARTE_PETICION_TOKEN=${ARTE_PETICION_TOKEN:-}
-      # - ARTE_REPO=MelAnubis/estodobajada-arte
+      # Repositorio y carpeta de los dibujos. Para volver al repositorio antiguo:
+      # ARTE_REPO=MelAnubis/estodobajada-arte y ARTE_SYNC_PREFIX=app/data/ en el .env.
+      - ARTE_REPO=${ARTE_REPO:-MelAnubis/trek}
+      - ARTE_SYNC_PREFIX=${ARTE_SYNC_PREFIX:-arte/app/data/}
+      # Las peticiones (issues con rutas y lugares) siguen en el repositorio privado.
+      - ARTE_PETICION_REPO=${ARTE_PETICION_REPO:-MelAnubis/estodobajada-arte}
       # ── Valhalla propio (5.7.29) ──────────────────────────────────────────
       # Ajuste a calles y caminos del tracking, rutas y alturas sin depender del servidor
       # público. Lo fuera del mapa construido (un viaje al extranjero) se pide al público.

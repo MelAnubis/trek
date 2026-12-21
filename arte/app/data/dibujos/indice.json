@@ -1,0 +1,202 @@
+{
+  "version": 1,
+  "descripcion": "Dibujos vectoriales propios. Cada uno es un módulo JS en esta carpeta; la app los carga al abrir (no hace falta reconstruir Docker). tipo/poblacion/lat/lon sirven para sugerirlos en el selector.",
+  "dibujos": [
+    {
+      "id": "castillo-arevalo",
+      "nombre": "Castillo de Arévalo",
+      "tipo": "castillo",
+      "poblacion": "Arévalo",
+      "lat": 41.0621,
+      "lon": -4.7213,
+      "archivo": "castillo-arevalo.js"
+    },
+    {
+      "id": "castillo-coca",
+      "nombre": "Castillo de Coca",
+      "tipo": "castillo",
+      "poblacion": "Coca",
+      "lat": 41.21515,
+      "lon": -4.52551,
+      "archivo": "castillo-coca.js"
+    },
+    {
+      "id": "castillo-mota",
+      "nombre": "Castillo de la Mota",
+      "tipo": "castillo",
+      "poblacion": "Medina del Campo",
+      "lat": 41.3115,
+      "lon": -4.9146,
+      "archivo": "castillo-mota.js"
+    },
+    {
+      "id": "murallas-madrigal",
+      "nombre": "Murallas de Madrigal (Puerta de Cantalapiedra)",
+      "tipo": "muralla",
+      "poblacion": "Madrigal de las Altas Torres",
+      "lat": 41.0897,
+      "lon": -5.0003,
+      "archivo": "murallas-madrigal.js"
+    },
+    {
+      "id": "arco-olmedo",
+      "nombre": "Arco de San Miguel (Olmedo)",
+      "tipo": "puerta",
+      "poblacion": "Olmedo",
+      "lat": 41.2878,
+      "lon": -4.6865,
+      "archivo": "arco-olmedo.js"
+    },
+    {
+      "id": "catedral-toledo",
+      "nombre": "Catedral de Toledo",
+      "tipo": "catedral",
+      "poblacion": "Toledo",
+      "lat": 39.857,
+      "lon": -4.0234,
+      "archivo": "catedral-toledo.js"
+    },
+    {
+      "id": "villa-romana",
+      "nombre": "Villa romana (Almenara-Puras)",
+      "tipo": "yacimiento",
+      "lat": 41.189,
+      "lon": -4.664,
+      "archivo": "villa-romana.js"
+    },
+    {
+      "id": "murallas-avila",
+      "nombre": "Murallas de Ávila",
+      "tipo": "muralla",
+      "poblacion": "Ávila",
+      "lat": 40.6564,
+      "lon": -4.6818,
+      "archivo": "murallas-avila.js"
+    },
+    {
+      "id": "acueducto-segovia",
+      "nombre": "Acueducto de Segovia",
+      "tipo": "acueducto",
+      "poblacion": "Segovia",
+      "lat": 40.9481,
+      "lon": -4.1184,
+      "archivo": "acueducto-segovia.js"
+    },
+    {
+      "id": "torre-velasco-espinosa",
+      "nombre": "Torre de los Velasco (Espinosa de los Monteros)",
+      "tipo": "castillo",
+      "poblacion": "Espinosa de los Monteros",
+      "lat": 43.0756,
+      "lon": -3.55717,
+      "archivo": "torre-velasco-espinosa.js"
+    },
+    {
+      "id": "redonda-logrono",
+      "nombre": "La Redonda (Logroño)",
+      "tipo": "catedral",
+      "poblacion": "Logroño",
+      "lat": 42.4666,
+      "lon": -2.44518,
+      "archivo": "redonda-logrono.js"
+    },
+    {
+      "id": "vegas-requijada",
+      "nombre": "Virgen de las Vegas (Requijada)",
+      "tipo": "iglesia",
+      "lat": 41.11606,
+      "lon": -3.84636,
+      "archivo": "vegas-requijada.js"
+    },
+    {
+      "id": "adioses-somo",
+      "nombre": "Los Adioses (Somo)",
+      "tipo": "monumento",
+      "poblacion": "Somo",
+      "lat": 43.45192,
+      "lon": -3.74611,
+      "archivo": "adioses-somo.js"
+    },
+    {
+      "id": "castillo-penafiel",
+      "nombre": "Castillo de Peñafiel",
+      "tipo": "castillo",
+      "poblacion": "Peñafiel",
+      "lat": 41.596,
+      "lon": -4.115,
+      "archivo": "castillo-penafiel.js"
+    },
+    {
+      "id": "castillo-iscar",
+      "nombre": "Castillo de Íscar",
+      "tipo": "castillo",
+      "poblacion": "Íscar",
+      "lat": 41.3646,
+      "lon": -4.5359,
+      "archivo": "castillo-iscar.js"
+    },
+    {
+      "id": "castillo-portillo",
+      "nombre": "Castillo de Portillo",
+      "tipo": "castillo",
+      "poblacion": "Portillo",
+      "lat": 41.4785,
+      "lon": -4.5891,
+      "archivo": "castillo-portillo.js"
+    },
+    {
+      "id": "castillo-simancas",
+      "nombre": "Castillo de Simancas (Archivo General)",
+      "tipo": "castillo",
+      "poblacion": "Simancas",
+      "lat": 41.5918,
+      "lon": -4.8274,
+      "archivo": "castillo-simancas.js"
+    },
+    {
+      "id": "castillo-cuellar",
+      "nombre": "Castillo de Cuéllar (duques de Alburquerque)",
+      "tipo": "castillo",
+      "poblacion": "Cuéllar",
+      "lat": 41.401,
+      "lon": -4.315,
+      "archivo": "castillo-cuellar.js"
+    },
+    {
+      "id": "monasterio-santa-clara-tordesillas",
+      "nombre": "Real Monasterio de Santa Clara (Tordesillas)",
+      "tipo": "monasterio",
+      "poblacion": "Tordesillas",
+      "lat": 41.5016,
+      "lon": -5.0003,
+      "archivo": "monasterio-santa-clara-tordesillas.js"
+    },
+    {
+      "id": "castillo-frias",
+      "nombre": "Castillo de los Duques de Frías",
+      "tipo": "castillo",
+      "poblacion": "Frías",
+      "lat": 42.76228,
+      "lon": -3.29515,
+      "archivo": "castillo-frias.js"
+    },
+    {
+      "id": "monasterio-ona",
+      "nombre": "Monasterio de San Salvador de Oña",
+      "tipo": "monasterio",
+      "poblacion": "Oña",
+      "lat": 42.7337,
+      "lon": -3.4106,
+      "archivo": "monasterio-ona.js"
+    },
+    {
+      "id": "castillo-mayor-daroca",
+      "nombre": "Castillo Mayor de Daroca",
+      "tipo": "castillo",
+      "poblacion": "Daroca",
+      "lat": 41.11599,
+      "lon": -1.4121,
+      "archivo": "castillo-mayor-daroca.js"
+    }
+  ]
+}

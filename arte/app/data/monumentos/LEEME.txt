@@ -1,0 +1,15 @@
+Ilustraciones propias de monumentos (#ESTODOBAJADA · Arte)
+
+1. Guarda aquí tu dibujo: PNG (mejor con fondo transparente), JPG o SVG.
+   Si el fondo es blanco no pasa nada: se funde con el papel (modo «multiply»).
+   Recomendado: unos 1200 px de ancho, el monumento apoyado en el borde inferior.
+
+2. En ../catalogo-patrimonio.json, en la entrada del monumento, añade:
+     "imagen": "monumentos/catedral-toledo.png"
+   Opcionales:
+     "ancho": 1.3        tamaño relativo en el mapa (1 = normal)
+     "mezcla": "normal"  si NO quieres que el blanco se funda con el papel
+
+   Deja también "ilustracion": se usa si la imagen no se encuentra.
+
+3. Recarga la página (no hace falta reconstruir Docker: esta carpeta está montada).

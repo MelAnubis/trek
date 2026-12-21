@@ -25,19 +25,28 @@ defecto) o «Todos».
 
 ## Ilustraciones y catálogo
 
-Siguen viviendo en el repositorio de ilustraciones (`app/data`: catálogo, dibujos vectoriales y
-PNG), donde trabajan el flujo de GitHub Actions y la tarea nocturna. Trek trae los cambios cada
-10 minutos si tiene `ARTE_SYNC_TOKEN`; sin él usa la copia incluida en `arte/app/data`.
+Viven aquí, en `arte/app/data` (catálogo, dibujos vectoriales y PNG). Hasta el 21-12-2026
+estaban en el repositorio privado `MelAnubis/estodobajada-arte`; ahora la tarea nocturna los
+hace en Trek. Las **peticiones de dibujo** siguen siendo issues con la etiqueta `dibujo` de ese
+repositorio privado, porque Trek es público y las peticiones llevan rutas y lugares de Juanma. La
+imagen de Docker incluye la copia de `arte/app/data`, y con `ARTE_SYNC_TOKEN` el servidor trae
+cada 10 minutos lo que cambie en `main`, sin reconstruir.
 
 | Variable | Para qué |
 |---|---|
-| `ARTE_SYNC_TOKEN` | Token de GitHub con «Contents: Read-only» del repositorio de ilustraciones. Activa la sincronización. |
-| `ARTE_PETICION_TOKEN` | Token con «Issues: Read and write». Permite pedir dibujos sin salir de la app; sin él, el botón abre GitHub. |
-| `ARTE_REPO` | Repositorio de ilustraciones (por defecto `MelAnubis/estodobajada-arte`). |
+| `ARTE_SYNC_TOKEN` | Token de GitHub (Trek es público: vale uno que solo pueda leer). Activa la sincronización. |
+| `ARTE_PETICION_TOKEN` | Token con «Issues: Read and write» del repositorio de peticiones. Permite pedir dibujos sin salir de la app; sin él, el botón abre GitHub. |
+| `ARTE_PETICION_REPO` | Repositorio de las peticiones. `docker-compose.yml` pone `MelAnubis/estodobajada-arte` (privado); si falta, el de `ARTE_REPO`. |
+| `ARTE_REPO` | Repositorio de los dibujos. `docker-compose.yml` pone `MelAnubis/trek` (el código, si falta, `MelAnubis/estodobajada-arte`). |
+| `ARTE_SYNC_PREFIX` | Carpeta de ese repositorio que se sincroniza. `docker-compose.yml` pone `arte/app/data/` (el código, si falta, `app/data/`). |
+| `ARTE_SYNC_BRANCH` | Rama (por defecto `main`). |
 | `ARTE_SYNC_MINUTES` | Cada cuántos minutos sincroniza (por defecto 10). |
 
+Al cambiar de repositorio o de carpeta, el servidor descarta la copia sincronizada anterior y
+sirve la incluida en la imagen hasta que la nueva sincronización funcione.
+
 Los dibujos vectoriales (`app/data/dibujos/*.js`) son código que se ejecuta en el navegador
-dentro de Trek: el repositorio de ilustraciones debe seguir siendo de confianza.
+dentro de Trek: solo se aceptan de este repositorio. Cómo se hacen: `arte/CLAUDE.md`.
 
 ## Reglas que no cambian
 

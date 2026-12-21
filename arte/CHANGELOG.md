@@ -3,6 +3,13 @@
 Formato: [versiones semánticas](https://semver.org/lang/es/). La versión visible en la app sale de `app/js/version.js`.
 
 
+## [1.10.1] — 2026-12-21
+
+### Los dibujos pasan a Trek
+- El catálogo, los dibujos vectoriales y las acuarelas (`app/data`) se traen del repositorio antiguo de ilustraciones y viven ahora en `arte/app/data`: la imagen de Docker los incluye y la tarea nocturna los hace aquí. Incluye los dibujos de la serie 1.8.x del repositorio antiguo (hasta el castillo Mayor de Daroca, 1.8.27).
+- Servidor: la sincronización lee la carpeta de `ARTE_SYNC_PREFIX` (por defecto `app/data/`); `docker-compose.yml` la apunta a `MelAnubis/trek` + `arte/app/data/`. Al cambiar de origen se descarta la copia sincronizada anterior, para que no tape a la incluida.
+- Las peticiones de dibujo siguen en el repositorio privado (`ARTE_PETICION_REPO`): Trek es público.
+
 ## [1.10.0] — 2026-12-20
 
 ### Rutas largas por zonas densas: mapas legibles

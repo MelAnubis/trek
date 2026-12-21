@@ -6,10 +6,9 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from 'vites
 import request from 'supertest';
 import type { Application } from 'express';
 
-// The illustrations catalog lives in the illustrations repo and is synced at
-// run time, not committed here (arte/app/data is not in git). So the app is
-// served from a scratch copy of arte/app with a minimal catalog of its own,
-// and the tests never depend on data a fresh checkout does not have.
+// The illustrations catalog (arte/app/data) changes every night and is also
+// synced at run time. So the app is served from a scratch copy of arte/app
+// with a minimal catalog of its own, and the tests never depend on it.
 const { arteTmp } = vi.hoisted(() => {
   const fs = require('node:fs');
   const os = require('node:os');
@@ -65,7 +64,7 @@ import { resetTestDb } from '../helpers/test-db';
 import { createUser, createAdmin, createTrip } from '../helpers/factories';
 import { authCookie } from '../helpers/auth';
 import { invalidatePermissionsCache } from '../../src/services/permissions';
-import { safeSyncPath, overpassEndpoints } from '../../src/services/arteService';
+import { safeSyncPath, syncPrefix, overpassEndpoints } from '../../src/services/arteService';
 import { buildGpx } from '../../src/services/arteTrekService';
 
 const app: Application = createApp();
@@ -189,6 +188,27 @@ describe('Arte — app y datos', () => {
     expect(safeSyncPath('app/data/.oculto.json')).toBeNull();
     expect(safeSyncPath('app/data/dibujos/x.html')).toBeNull();
     expect(safeSyncPath('app/data/a\\b.json')).toBeNull();
+  });
+
+  it('ARTE-013b — ARTE_SYNC_PREFIX permite sincronizar arte/app/data desde Trek', () => {
+    const before = process.env.ARTE_SYNC_PREFIX;
+    try {
+      delete process.env.ARTE_SYNC_PREFIX;
+      expect(syncPrefix()).toBe('app/data/');
+      process.env.ARTE_SYNC_PREFIX = 'arte/app/data/';
+      expect(syncPrefix()).toBe('arte/app/data/');
+      expect(safeSyncPath('arte/app/data/dibujos/castillo-coca.js')).toBe('dibujos/castillo-coca.js');
+      expect(safeSyncPath('app/data/dibujos/castillo-coca.js')).toBeNull();
+      expect(safeSyncPath('arte/app/js/main.js')).toBeNull();
+      expect(safeSyncPath('arte/app/data/../js/main.js')).toBeNull();
+      for (const bad of ['arte/app/data', 'arte/../data/', '../x/', 'a//b/', 'arte/app/data/;rm/']) {
+        process.env.ARTE_SYNC_PREFIX = bad;
+        expect(syncPrefix()).toBe('app/data/');
+      }
+    } finally {
+      if (before === undefined) delete process.env.ARTE_SYNC_PREFIX;
+      else process.env.ARTE_SYNC_PREFIX = before;
+    }
   });
 
   it('ARTE-014 — Overpass: primero las instancias propias de OVERPASS_URLS, luego las públicas, sin repetir', () => {
