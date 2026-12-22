@@ -195,6 +195,8 @@ export function thumbDefs(style) {
 // El fondo claro de la acuarela se vuelve transparente (no depende de mix-blend-mode, que no se
 // combina bien con filtros) y el resto pasa a la paleta: grises, duotono o colores planos.
 const KNOCK = `<feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -2.126 -7.152 -.722 0 9.3" result="ka"/><feComposite in="ka" in2="SourceAlpha" operator="in" result="mask"/>`;
+// Solo el blanco del papel: opaco por debajo de ~93 % de luminosidad, transparente desde ~97 %.
+const KNOCK_PAPER = `<feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -5.315 -17.88 -1.805 0 24.2" result="ka"/><feComposite in="ka" in2="SourceAlpha" operator="in" result="mask"/>`;
 function duotone(id, dark, light, stops = null) {
   const a = hexRgb(dark).map((v) => v / 255), b = hexRgb(light).map((v) => v / 255);
   const tv = (i) => (stops || [0, 1]).map((t) => (a[i] + (b[i] - a[i]) * t).toFixed(3)).join(' ');
@@ -209,8 +211,17 @@ function gradientMap(id, colors) {
     + `<feComponentTransfer result="col"><feFuncR type="table" tableValues="${tv(0)}"/><feFuncG type="table" tableValues="${tv(1)}"/><feFuncB type="table" tableValues="${tv(2)}"/></feComponentTransfer><feComposite in="col" in2="mask" operator="in"/></filter>`;
 }
 function imageFilters() {
-  // clásicos: solo se quita el fondo claro (la acuarela conserva sus colores)
-  const clasico = `<filter id="img-clasico" color-interpolation-filters="sRGB">${KNOCK}<feComposite in="SourceGraphic" in2="mask" operator="in"/></filter>`;
+  // clásicos: solo se quita el blanco del papel (umbral alto: las aguadas pálidas de los muros
+  // quedaban medio transparentes) y se refuerzan un poco el color y el contraste, que sobre el
+  // papel del mapa y con «multiply» la acuarela se veía lavada.
+  const clasico = `<filter id="img-clasico" color-interpolation-filters="sRGB">${KNOCK_PAPER}`
+    + `<feColorMatrix in="SourceGraphic" type="saturate" values="1.25" result="sat"/>`
+    + `<feComponentTransfer in="sat" result="con"><feFuncR type="linear" slope="1.18" intercept="-0.14"/><feFuncG type="linear" slope="1.18" intercept="-0.14"/><feFuncB type="linear" slope="1.18" intercept="-0.14"/></feComponentTransfer>`
+    + `<feComposite in="con" in2="mask" operator="in" result="pic"/>`
+    // debajo, el papel (con la forma de la acuarela, algo desenfocada): tapa ríos, vías y
+    // carreteras, que con «multiply» se transparentaban, sin perder el aire de acuarela
+    + `<feGaussianBlur in="mask" stdDeviation="1.5" result="soft"/><feFlood flood-color="${ST.paper}"/><feComposite in2="soft" operator="in" result="under"/>`
+    + `<feBlend in="pic" in2="under" mode="multiply" result="ink"/><feComposite in="ink" in2="soft" operator="in"/></filter>`;
   if (!ST.modern) return clasico;
   return duotone('img-gris', '#2e2f31', '#ffffff', [0, .3, .72, 1])
     + duotone('img-noche', ST.draw.pal.ink, ST.paper, [0, .12, .4, .8, 1])
@@ -310,14 +321,16 @@ ${imageFilters()}
 </defs>`;
 }
 
-/** Ilustración propia (PNG/SVG). Suelo en y = 0, centrada; en «multiply» el blanco del papel desaparece. */
+/** Ilustración propia (PNG/SVG). Suelo en y = 0, centrada; el filtro quita el blanco y la funde con el papel. */
 function imageDrawing(img, mon) {
-  let W = 130 * (mon.imageWidth || 1);
+  // un 20 % más que los dibujos vectoriales (~150 de ancho): la acuarela tiene más detalle y se
+  // perdía en el mapa
+  let W = 156 * (mon.imageWidth || 1);
   let H = (W * img.h) / Math.max(1, img.w);
-  if (H > 150 * (mon.imageWidth || 1)) { W *= (150 * (mon.imageWidth || 1)) / H; H = 150 * (mon.imageWidth || 1); }
+  if (H > 180 * (mon.imageWidth || 1)) { W *= (180 * (mon.imageWidth || 1)) / H; H = 180 * (mon.imageWidth || 1); }
   const href = esc(img.href);
   return {
-    body: `<image href="${href}" xlink:href="${href}" x="${f1(-W / 2)}" y="${f1(-H)}" width="${f1(W)}" height="${f1(H)}" preserveAspectRatio="xMidYMax meet" filter="url(#${ST.imageFilter || 'img-clasico'})" style="mix-blend-mode:${ST.modern ? 'normal' : mon.blend || 'multiply'}"/>`,
+    body: `<image href="${href}" xlink:href="${href}" x="${f1(-W / 2)}" y="${f1(-H)}" width="${f1(W)}" height="${f1(H)}" preserveAspectRatio="xMidYMax meet" filter="url(#${ST.imageFilter || 'img-clasico'})" style="mix-blend-mode:${ST.modern ? 'normal' : mon.blend || 'normal'}"/>`,
     w: W, h: H,
   };
 }

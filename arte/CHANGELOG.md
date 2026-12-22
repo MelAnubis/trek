@@ -3,6 +3,14 @@
 Formato: [versiones semánticas](https://semver.org/lang/es/). La versión visible en la app sale de `app/js/version.js`.
 
 
+## [1.11.1] — 2026-12-22
+
+### Acuarelas más visibles en el mapa
+- El filtro que quita el fondo blanco solo quita ya el blanco del papel: los muros pintados con aguadas pálidas quedaban medio transparentes y la acuarela apenas se veía.
+- Un poco más de color y de contraste, y un 20 % más grandes que antes.
+- Debajo de cada acuarela va un fondo del color del papel con su silueta: ríos, vías y carreteras ya no se transparentan por encima del monumento (pasaba por fundirla con «multiply»).
+- Solo en los estilos clásicos; los contemporáneos siguen pasando la acuarela a su paleta.
+
 ## [1.11.0] — 2026-12-22
 
 ### El ilustrador automático pasa a Trek
