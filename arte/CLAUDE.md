@@ -26,14 +26,15 @@ Despliegue: los cambios de `arte/app/data` llegan solos al servidor por la sincr
   iguales (hay test). Arreglos y dibujos nuevos = parche (1.x.y); funciones nuevas = menor (1.x.0).
 
 ## Cómo se generan las ilustraciones
-1. **Automático (GitHub Actions, en el repositorio antiguo)**: el flujo «Ilustrar peticiones de
-   dibujo» (`.github/workflows/ilustrar.yml` + `tools/ilustrar.mjs`, con Gemini o Cloudflare
-   Workers AI) sigue allí: al abrirse una petición genera una acuarela, la sube a `app/data` de
-   ese repositorio, etiqueta el issue `ilustrado-ia` y lo cierra. Esas acuarelas ya no llegan
-   solas a Trek: **cada noche, importa** a `arte/app/data` lo que ese flujo haya añadido o
-   cambiado en `app/data/monumentos/` y en `app/data/catalogo-patrimonio.json` desde la última
-   importación (anotada en `arte/PLAN_MEJORA.md` con el commit del repo antiguo), sin pisar lo
-   que se haya hecho en Trek.
+1. **Automático (GitHub Actions, en Trek)**: el flujo «Arte · ilustrar peticiones de dibujo»
+   (`.github/workflows/arte-ilustrar.yml` + `arte/tools/ilustrar.mjs`, con Gemini o Cloudflare
+   Workers AI) se lanza cada 10 minutos y, si el servidor tiene `ARTE_DISPATCH_TOKEN`, al momento
+   de crear la petición. Identifica el monumento en Wikipedia/Wikidata, genera una acuarela a
+   partir de su foto de Commons, la sube a `arte/app/data` de Trek con su entrada del catálogo, y
+   en el repositorio de peticiones comenta, etiqueta `ilustrado-ia` y cierra el issue. Lo que deja
+   abierto (sin foto, sin certeza, sin cupo) es para Claude.
+   Mientras el flujo antiguo del repositorio de peticiones siga activo (ver `arte/PLAN_MEJORA.md`),
+   la tarea nocturna importa además lo que ese flujo haya subido allí.
 2. **Vectorial (Claude)**: las peticiones y la mejora continua. Los dibujos vectoriales cambian
    con los ocho estilos (en los cuatro contemporáneos se recolorean solos a la paleta del estilo).
 

@@ -1,0 +1,111 @@
+# Arte — ilustrador automático. Cada petición de dibujo (issue con la etiqueta «dibujo» del
+# repositorio privado de peticiones) se investiga en Wikipedia/Wikidata/Commons y se ilustra con
+# un modelo de imagen. La acuarela y la entrada del catálogo se suben a arte/app/data de Trek, y
+# el servidor las trae solas por la sincronización (sin reconstruir).
+#
+# Las peticiones no están en Trek (que es público): se leen y se cierran en ARTE_PETICION_REPO.
+# Se lanza cada 10 minutos (GitHub puede retrasarlo algunos minutos), al pedirlo el servidor de
+# Trek tras crear una petición, o a mano.
+#
+# Secretos (Settings → Secrets and variables → Actions):
+#   ARTE_ISSUES_TOKEN   token con «Issues: Read and write» del repositorio de peticiones
+#   GEMINI_API_KEY      (de pago) y/o CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN (cupo gratuito)
+# Variables opcionales: ARTE_PETICION_REPO, GEMINI_IMAGE_MODEL, CF_IMAGE_MODEL.
+name: Arte · ilustrar peticiones de dibujo
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: 'Número de la petición (vacío = todas las abiertas)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: arte-ilustrar
+  cancel-in-progress: false
+
+env:
+  ARTE_PETICION_REPO: ${{ vars.ARTE_PETICION_REPO || 'MelAnubis/deprecated_estodobajada-arte' }}
+
+jobs:
+  ilustrar:
+    if: github.repository == 'MelAnubis/trek'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: ¿Hay peticiones pendientes?
+        id: pend
+        env:
+          ARTE_ISSUES_TOKEN: ${{ secrets.ARTE_ISSUES_TOKEN }}
+        run: |
+          if [ -z "$ARTE_ISSUES_TOKEN" ]; then
+            echo "Falta el secreto ARTE_ISSUES_TOKEN: no se pueden leer las peticiones."
+            echo "n=0" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          n=$(curl -fsS -H "Authorization: Bearer $ARTE_ISSUES_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$ARTE_PETICION_REPO/issues?labels=dibujo&state=open&per_page=50" \
+            | jq '[.[] | select(.pull_request == null) | select([.labels[].name] | index("ilustrado-ia") | not)] | length')
+          echo "Peticiones sin ilustrar: $n"
+          echo "n=$n" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.pend.outputs.n != '0'
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        if: steps.pend.outputs.n != '0'
+        with:
+          node-version: 20
+
+      - name: Dependencias (recorte de imágenes)
+        if: steps.pend.outputs.n != '0'
+        working-directory: arte
+        run: npm install --no-save --no-package-lock sharp@0.33.5
+
+      - name: Investigar e ilustrar
+        if: steps.pend.outputs.n != '0'
+        working-directory: arte
+        env:
+          ARTE_ISSUES_TOKEN: ${{ secrets.ARTE_ISSUES_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_IMAGE_MODEL: ${{ vars.GEMINI_IMAGE_MODEL }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_IMAGE_MODEL: ${{ vars.CF_IMAGE_MODEL }}
+          ISSUE_NUMBER: ${{ inputs.issue }}
+        run: node tools/ilustrar.mjs
+
+      - name: Tests (el GPX y la app siguen intactos)
+        if: steps.pend.outputs.n != '0'
+        working-directory: arte
+        run: npm test
+
+      - name: Subir al catálogo
+        if: steps.pend.outputs.n != '0'
+        run: |
+          if [ -n "$(git status --porcelain arte/app/data)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add arte/app/data
+            git commit -m "Arte: ilustración automática ($(git diff --cached --name-only arte/app/data/monumentos | xargs -n1 basename | sed 's/\.png$//' | paste -sd ', ' -))" -m "Generada por el flujo «Arte · ilustrar peticiones de dibujo» a partir de fotos de Wikimedia Commons (atribución en el catálogo). [skip ci]"
+            for i in 1 2 3; do
+              git pull --rebase origin main && git push origin HEAD:main && break
+              sleep 5
+            done
+          else
+            echo "Nada nuevo que subir."
+          fi
+
+      - name: Comentar y cerrar las peticiones
+        if: always() && steps.pend.outputs.n != '0'
+        working-directory: arte
+        env:
+          ARTE_ISSUES_TOKEN: ${{ secrets.ARTE_ISSUES_TOKEN }}
+        run: node tools/ilustrar.mjs --publish

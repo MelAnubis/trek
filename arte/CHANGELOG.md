@@ -3,6 +3,13 @@
 Formato: [versiones semánticas](https://semver.org/lang/es/). La versión visible en la app sale de `app/js/version.js`.
 
 
+## [1.11.0] — 2026-12-22
+
+### El ilustrador automático pasa a Trek
+- Las acuarelas automáticas de las peticiones de dibujo se generan ahora en Trek (`.github/workflows/arte-ilustrar.yml` + `arte/tools/ilustrar.mjs`) y se suben directamente a `arte/app/data`: llegan al servidor por la sincronización en minutos, sin esperar a la tarea nocturna.
+- Las peticiones siguen en el repositorio privado: el flujo las lee, comenta, etiqueta y cierra allí con `ARTE_ISSUES_TOKEN`.
+- Se lanza cada 10 minutos y, si el servidor tiene `ARTE_DISPATCH_TOKEN`, en cuanto se crea la petición.
+
 ## [1.10.4] — 2026-12-22
 
 ### Catálogo

@@ -37,10 +37,17 @@ cada 10 minutos lo que cambie en `main`, sin reconstruir.
 | `ARTE_SYNC_TOKEN` | Token de GitHub (Trek es público: vale uno que solo pueda leer). Activa la sincronización. |
 | `ARTE_PETICION_TOKEN` | Token con «Issues: Read and write» del repositorio de peticiones. Permite pedir dibujos sin salir de la app; sin él, el botón abre GitHub. |
 | `ARTE_PETICION_REPO` | Repositorio de las peticiones. `docker-compose.yml` pone `MelAnubis/deprecated_estodobajada-arte` (privado); si falta, el de `ARTE_REPO`. |
+| `ARTE_DISPATCH_TOKEN` | Opcional. Token con «Actions: Read and write» de `MelAnubis/trek`: al crear una petición lanza ya el ilustrador automático (si no, la atiende en su turno de 10 minutos). |
 | `ARTE_REPO` | Repositorio de los dibujos. `docker-compose.yml` pone `MelAnubis/trek` (el código, si falta, `MelAnubis/deprecated_estodobajada-arte`). |
 | `ARTE_SYNC_PREFIX` | Carpeta de ese repositorio que se sincroniza. `docker-compose.yml` pone `arte/app/data/` (el código, si falta, `app/data/`). |
 | `ARTE_SYNC_BRANCH` | Rama (por defecto `main`). |
 | `ARTE_SYNC_MINUTES` | Cada cuántos minutos sincroniza (por defecto 10). |
+
+El **ilustrador automático** (`.github/workflows/arte-ilustrar.yml` + `arte/tools/ilustrar.mjs`)
+convierte las peticiones en acuarelas a partir de fotos de Wikimedia Commons y las sube a
+`arte/app/data`. Necesita en los secretos de Actions de Trek `ARTE_ISSUES_TOKEN` («Issues: Read and
+write» del repositorio de peticiones) y `GEMINI_API_KEY` y/o `CLOUDFLARE_ACCOUNT_ID` +
+`CLOUDFLARE_API_TOKEN`.
 
 Al cambiar de repositorio o de carpeta, el servidor descarta la copia sincronizada anterior y
 sirve la incluida en la imagen hasta que la nueva sincronización funcione.

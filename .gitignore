@@ -70,6 +70,7 @@ data/
 !client/src/components/Studio/designed/data/
 # Arte: catálogo y dibujos de los mapas ilustrados (antes en estodobajada-arte).
 !arte/app/data/
+arte/.ilustrar-resumen.json
 uploads/
 certs/
 .env

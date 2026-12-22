@@ -64,7 +64,7 @@ import { resetTestDb } from '../helpers/test-db';
 import { createUser, createAdmin, createTrip } from '../helpers/factories';
 import { authCookie } from '../helpers/auth';
 import { invalidatePermissionsCache } from '../../src/services/permissions';
-import { safeSyncPath, syncPrefix, overpassEndpoints } from '../../src/services/arteService';
+import { safeSyncPath, syncPrefix, overpassEndpoints, dispatchIllustrator } from '../../src/services/arteService';
 import { buildGpx } from '../../src/services/arteTrekService';
 
 const app: Application = createApp();
@@ -208,6 +208,27 @@ describe('Arte — app y datos', () => {
     } finally {
       if (before === undefined) delete process.env.ARTE_SYNC_PREFIX;
       else process.env.ARTE_SYNC_PREFIX = before;
+    }
+  });
+
+  it('ARTE-013c — al crear una petición se lanza el ilustrador solo si hay ARTE_DISPATCH_TOKEN', async () => {
+    const before = { t: process.env.ARTE_DISPATCH_TOKEN, r: process.env.ARTE_REPO };
+    try {
+      const calls: { url: string; init: any }[] = [];
+      const fake = (async (url: string, init: any) => { calls.push({ url, init }); return { status: 204 } as Response; }) as unknown as typeof fetch;
+      delete process.env.ARTE_DISPATCH_TOKEN;
+      expect(await dispatchIllustrator(7, fake)).toBe(false);
+      expect(calls).toHaveLength(0);
+      process.env.ARTE_DISPATCH_TOKEN = 'x';
+      process.env.ARTE_REPO = 'MelAnubis/trek';
+      expect(await dispatchIllustrator(7, fake)).toBe(true);
+      expect(calls[0].url).toBe('https://api.github.com/repos/MelAnubis/trek/actions/workflows/arte-ilustrar.yml/dispatches');
+      expect(JSON.parse(calls[0].init.body)).toEqual({ ref: 'main', inputs: { issue: '7' } });
+      const failing = (async () => { throw new Error('red'); }) as unknown as typeof fetch;
+      expect(await dispatchIllustrator(7, failing)).toBe(false);
+    } finally {
+      if (before.t === undefined) delete process.env.ARTE_DISPATCH_TOKEN; else process.env.ARTE_DISPATCH_TOKEN = before.t;
+      if (before.r === undefined) delete process.env.ARTE_REPO; else process.env.ARTE_REPO = before.r;
     }
   });
 

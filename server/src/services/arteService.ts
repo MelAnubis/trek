@@ -222,7 +222,37 @@ export async function createDrawingRequest(req: DrawingRequest): Promise<{ statu
   } catch {
     /* sin cuerpo */
   }
+  if (res.status === 201) void dispatchIllustrator((body as { number?: number } | null)?.number);
   return { status: res.status, body };
+}
+
+/**
+ * Lanza ya el ilustrador automático (flujo arte-ilustrar.yml del repositorio de los dibujos) en
+ * vez de esperar a su turno de 10 minutos. Solo con ARTE_DISPATCH_TOKEN («Actions: Read and
+ * write» de ese repositorio); si falla, el turno programado la atiende igualmente.
+ */
+export async function dispatchIllustrator(issue?: number, fetchFn: typeof fetch = fetch): Promise<boolean> {
+  const token = (process.env.ARTE_DISPATCH_TOKEN || '').trim();
+  if (!token) return false;
+  try {
+    const res = await fetchFn(`https://api.github.com/repos/${arteRepo()}/actions/workflows/arte-ilustrar.yml/dispatches`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'ESTODOBAJADA-arte',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ ref: process.env.ARTE_SYNC_BRANCH || 'main', inputs: { issue: Number.isInteger(issue) ? String(issue) : '' } }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (res.status !== 204) logError(`Arte: no se pudo lanzar el ilustrador (HTTP ${res.status})`);
+    return res.status === 204;
+  } catch (e) {
+    logError(`Arte: no se pudo lanzar el ilustrador: ${e instanceof Error ? e.message : e}`);
+    return false;
+  }
 }
 
 // ── Sincronización de app/data ──────────────────────────────────────────────

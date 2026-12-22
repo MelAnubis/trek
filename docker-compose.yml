@@ -82,6 +82,9 @@ services:
       - ARTE_SYNC_PREFIX=${ARTE_SYNC_PREFIX:-arte/app/data/}
       # Las peticiones (issues con rutas y lugares) siguen en el repositorio privado.
       - ARTE_PETICION_REPO=${ARTE_PETICION_REPO:-MelAnubis/deprecated_estodobajada-arte}
+      # Opcional: token con «Actions: Read and write» de MelAnubis/trek para que el ilustrador
+      # automático atienda cada petición al momento (sin él, en su turno de 10 minutos).
+      - ARTE_DISPATCH_TOKEN=${ARTE_DISPATCH_TOKEN:-}
       # ── Valhalla propio (5.7.29) ──────────────────────────────────────────
       # Ajuste a calles y caminos del tracking, rutas y alturas sin depender del servidor
       # público. Lo fuera del mapa construido (un viaje al extranjero) se pide al público.

@@ -12,6 +12,12 @@ siguiente entrega entera; al terminar, actualizar este fichero.
 - Peticiones: siguen en el repo privado (renombrado a `deprecated_estodobajada-arte`) (Trek es público y en Trek los issues están desactivados).
   `docker-compose.yml` pone `ARTE_PETICION_REPO=MelAnubis/deprecated_estodobajada-arte`.
 - Última importación del ilustrador automático: commit a109daf del repo antiguo (22-12-2026: Fuentidueña, Sacramenia y nueva acuarela de Pedraza).
+- Ilustrador automático pasado a Trek (2026-12-22, Arte 1.11.0): `.github/workflows/arte-ilustrar.yml`.
+  **Pendiente de Juanma**: (1) en Trek → Settings → Secrets and variables → Actions, crear
+  `ARTE_ISSUES_TOKEN`, `GEMINI_API_KEY` y/o `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`;
+  (2) desactivar el flujo «Ilustrar peticiones de dibujo» del repo antiguo (Actions → ese flujo →
+  «Disable workflow»); (3) opcional, `ARTE_DISPATCH_TOKEN` en el `.env` del VPS. Hasta que el antiguo
+  esté desactivado, seguir importando lo que suba allí; después, quitar este paso de la importación.
 - **Pendiente de Juanma** (recordarlo cada noche hasta que lo confirme aquí): en el VPS,
   `git pull && docker compose up -d --build` (si el `.env` tiene `ARTE_REPO`, quitarlo). Decidir si
   el flujo «Ilustrar peticiones de dibujo» se queda en el repo antiguo (hoy sigue subiendo allí sus
