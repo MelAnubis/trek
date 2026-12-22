@@ -11,13 +11,17 @@ siguiente entrega entera; al terminar, actualizar este fichero.
   `MelAnubis/trek` + `arte/app/data/`. Al cambiar de origen se descarta la copia sincronizada antigua.
 - Peticiones: siguen en el repo privado (renombrado a `deprecated_estodobajada-arte`) (Trek es público y en Trek los issues están desactivados).
   `docker-compose.yml` pone `ARTE_PETICION_REPO=MelAnubis/deprecated_estodobajada-arte`.
-- Última importación del ilustrador automático: commit 4636ba3 del repo antiguo (21-12-2026).
+- Última importación del ilustrador automático: commit 5babff1 del repo antiguo (22-12-2026;
+  antes 4636ba3). Importadas el 22-12: Pedraza (castillo), Castilnovo (castillo, suelto), Cantalejo
+  (San Andrés), Santa María la Real de Nieva (Soterraña) y acuarela para el castillo de Cuéllar (que
+  ya tenía dibujo vectorial propio: la acuarela pasa a ser la opción por defecto en ese pueblo).
 - **Pendiente de Juanma** (recordarlo cada noche hasta que lo confirme aquí): en el VPS,
   `git pull && docker compose up -d --build` (si el `.env` tiene `ARTE_REPO`, quitarlo). Decidir si
   el flujo «Ilustrar peticiones de dibujo» se queda en el repo antiguo (hoy sigue subiendo allí sus
   acuarelas, que la tarea importa cada noche) o se apaga.
-- Petición abierta al migrar: deprecated_estodobajada-arte#16, Puerta de la Fuerza (Sepúlveda); el
-  ilustrador automático no la identificó. Siguiente en atenderse.
+- Peticiones atendidas el 22-12-2026 (Arte 1.10.3), en vectorial: #16 Puerta de la Fuerza
+  (Sepúlveda) y #21 Puerta de Alfonso VIII (Fuentidueña); el ilustrador automático no las había
+  identificado. Fotos reales de referencia: castillosnet.org (accesible; Commons dio 429).
 
 ## Inventario (2026-12-19, v1.8.24; tres entregas hechas a 2026-12-21)
 - Catálogo: 25 entradas. 19 con dibujo vectorial propio; 6 con dibujo tipológico
@@ -52,7 +56,7 @@ composición y anotado en la cabecera del módulo.
 | 1 | Castillo de Frías | **Hecho** 2026-12-19 (v1.8.25) — `castillo-frias.js` |
 | 2 | Monasterio de San Salvador de Oña | **Hecho** 2026-12-20 (v1.8.26) — `monasterio-ona.js` |
 | 3 | Castillo Mayor de Daroca | **Hecho** 2026-12-21 (v1.8.27) — `castillo-mayor-daroca.js` |
-| 4 | Ermita de San Bernabé (Ojo Guareña) | Siguiente |
+| 4 | Ermita de San Bernabé (Ojo Guareña) | Siguiente (aplazada el 22-12 por dos peticiones; 0 noches arrastrada) |
 | 5 | Catedral de Girona | Pendiente |
 | 6 | Mezquita-catedral de Córdoba | Pendiente |
 
@@ -83,3 +87,9 @@ composición y anotado en la cabecera del módulo.
   /opt/node-tools/node_modules/playwright/index.mjs): script que importa `illustrations.js` y `render.js`, carga los
   dibujos, aplica `setDrawStyle(STYLES[st].draw)` y `thumbDefs(st)` y captura con Playwright
   acuarela, sepia y tinta en una fila (no se guarda en el repo).
+
+## Nuevos candidatos (22-12-2026)
+- Las cuatro acuarelas IA importadas el 22-12 (Pedraza, Castilnovo, Cantalejo, Soterraña) son de la
+  misma zona (Segovia norte) que las dos puertas: cuando acabe el proyecto 1, un proyecto 4
+  «dibujo vectorial propio para las acuarelas IA de Segovia» tendría mucho impacto (son pueblos de
+  rutas reales de Juanma). castillosnet.org sirve fotos reales cuando Commons no responde.

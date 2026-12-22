@@ -3,6 +3,16 @@
 Formato: [versiones semánticas](https://semver.org/lang/es/). La versión visible en la app sale de `app/js/version.js`.
 
 
+## [1.10.3] — 2026-12-22
+
+### Dibujos nuevos
+- **Puerta de la Fuerza (Sepúlveda)**: puerta románica en ruinas de la muralla, con arco de medio punto de dovelas de sillar entre cubos rectangulares, esquinas de sillería, coronación desmochada con hierba y el lienzo arruinado que baja hacia las hoces. Fuentes: castillosnet.org/monumentalnet.org (SG-CAS-017-FUE, con foto), Los Pueblos Más Bonitos de España, es.wikipedia (Muralla de Sepúlveda), iglesiaslocales.com (con foto).
+- **Puerta de Alfonso VIII o de Trascastillo (Fuentidueña)**: arco de medio punto entre dos cubos de sección cuadrada, altos y desmochados, con la base de ladrillo, saetera sobre el arco y el lienzo almenado a un lado. Fuentes: arquivoltas.com, castillosnet.org (SG-CAS-020-TRA, con foto), terranostrum.es, visitacastillayleon.es.
+- Las dos, en el catálogo y en el selector de dibujos (tipo puerta).
+
+### Acuarelas del ilustrador automático
+- Importadas del repositorio antiguo (hasta su commit 5babff1): castillo de Pedraza, castillo de Castilnovo, iglesia de San Andrés (Cantalejo), iglesia-monasterio de la Soterraña (Santa María la Real de Nieva) y una acuarela para el castillo de Cuéllar (su dibujo vectorial sigue disponible en el selector).
+
 ## [1.10.2] — 2026-12-21
 
 - El repositorio privado de las peticiones de dibujo se llama ahora `MelAnubis/deprecated_estodobajada-arte`: lo usan el botón «Pedir dibujo» y `ARTE_PETICION_REPO` (GitHub redirigía el nombre antiguo, pero no conviene depender de eso).

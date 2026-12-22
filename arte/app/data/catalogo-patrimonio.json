@@ -194,7 +194,19 @@
         "castillo de cuellar",
         "castillo"
       ],
-      "nota": "Castillo-palacio de los duques de Alburquerque (s. XV-XVI) en lo alto de la villa: planta rectangular con tres torreones cilíndricos y uno cuadrado con un elevado arco de ladrillo mudéjar; fachada sur con esgrafiado de anillos y galería renacentista volada sobre grandes ménsulas; torre del homenaje cilíndrica de sillería, la más alta."
+      "nota": "Castillo-palacio de los duques de Alburquerque (s. XV-XVI) en lo alto de la villa: planta rectangular con tres torreones cilíndricos y uno cuadrado con un elevado arco de ladrillo mudéjar; fachada sur con esgrafiado de anillos y galería renacentista volada sobre grandes ménsulas; torre del homenaje cilíndrica de sillería, la más alta.",
+      "imagen": "monumentos/cuellar-castillo-de-cuellar.png",
+      "ilustracion_ia": {
+        "modelo": "cloudflare:@cf/black-forest-labs/flux-2-klein-4b",
+        "fecha": "2026-12-21",
+        "wikidata": "Q927265",
+        "referencia": {
+          "fichero": "CastCuellar.jpg",
+          "autor": "Romerin",
+          "licencia": "Public domain",
+          "url": "https://commons.wikimedia.org/wiki/File:CastCuellar.jpg"
+        }
+      }
     },
     {
       "id": "iscar-castillo",
@@ -545,6 +557,146 @@
           "url": "https://commons.wikimedia.org/wiki/File:IglSotosalbos4_22.7.2003.jpg"
         }
       }
+    },
+    {
+      "id": "pedraza-castillo-de-pedraza",
+      "poblacion": "Pedraza",
+      "lat": 41.13273,
+      "lon": -3.81433,
+      "radio_km": 6,
+      "monumento": "castillo de Pedraza",
+      "tipo": "castillo",
+      "ilustracion": "castillo",
+      "imagen": "monumentos/pedraza-castillo-de-pedraza.png",
+      "ancho": 1.1,
+      "buscar_osm": [
+        "castillo de pedraza"
+      ],
+      "ilustracion_ia": {
+        "modelo": "cloudflare:@cf/black-forest-labs/flux-2-klein-4b",
+        "fecha": "2026-12-21",
+        "wikidata": "Q15108264",
+        "referencia": {
+          "fichero": "Pedraza Castillo 343.jpg",
+          "autor": "GFreihalter",
+          "licencia": "CC BY-SA 3.0",
+          "url": "https://commons.wikimedia.org/wiki/File:Pedraza_Castillo_343.jpg"
+        }
+      }
+    },
+    {
+      "id": "castillo-de-castilnovo-castillo-de-castilnovo",
+      "suelto": true,
+      "lat": 41.23682,
+      "lon": -3.75965,
+      "radio_km": 3,
+      "monumento": "Castillo de Castilnovo",
+      "tipo": "castillo",
+      "ilustracion": "castillo",
+      "imagen": "monumentos/castillo-de-castilnovo-castillo-de-castilnovo.png",
+      "ancho": 1.1,
+      "buscar_osm": [
+        "castillo de castilnovo"
+      ],
+      "nota": "El Castillo de Castilnovo es un castillo de origen musulmán situado en el Condado de Castilnovo, provincia de Segovia (España), conocido por haber pertenecido y haber sido habitado por el condestable Álvaro de Luna, por ",
+      "ilustracion_ia": {
+        "modelo": "cloudflare:@cf/black-forest-labs/flux-2-klein-4b",
+        "fecha": "2026-12-21",
+        "wikidata": "Q5050373",
+        "referencia": {
+          "fichero": "Castillo de Castilnovo.jpg",
+          "autor": "BigSus",
+          "licencia": "CC BY 2.5",
+          "url": "https://commons.wikimedia.org/wiki/File:Castillo_de_Castilnovo.jpg"
+        }
+      }
+    },
+    {
+      "id": "cantalejo-iglesia-de-san-andres-cantalejo",
+      "poblacion": "Cantalejo",
+      "lat": 41.25856,
+      "lon": -3.92727,
+      "radio_km": 6,
+      "monumento": "iglesia de San Andrés (Cantalejo)",
+      "tipo": "iglesia",
+      "ilustracion": "iglesia",
+      "imagen": "monumentos/cantalejo-iglesia-de-san-andres-cantalejo.png",
+      "ancho": 1.1,
+      "buscar_osm": [
+        "jaima de san andres",
+        "iglesia de san andres cantalejo"
+      ],
+      "nota": "La iglesia de San Andrés es una iglesia católica dedicada a Andrés el Apóstol sita en la localidad de Cantalejo, en la provincia de Segovia, comunidad autónoma de Castilla y León, España.",
+      "ilustracion_ia": {
+        "modelo": "cloudflare:@cf/black-forest-labs/flux-2-klein-4b",
+        "fecha": "2026-12-21",
+        "wikidata": "Q18274292",
+        "referencia": {
+          "fichero": "Iglesia de Cantalejo.jpg",
+          "autor": "Rastrojo (D•ES)",
+          "licencia": "CC BY-SA 3.0 es",
+          "url": "https://commons.wikimedia.org/wiki/File:Iglesia_de_Cantalejo.jpg"
+        }
+      }
+    },
+    {
+      "id": "santa-maria-la-real-de-nieva-iglesia-monasterio-de-nuestra-s",
+      "poblacion": "Santa María la Real de Nieva",
+      "lat": 41.06996,
+      "lon": -4.40679,
+      "radio_km": 6,
+      "monumento": "iglesia monasterio de Nuestra Señora de la Soterraña",
+      "tipo": "iglesia",
+      "ilustracion": "iglesia",
+      "imagen": "monumentos/santa-maria-la-real-de-nieva-iglesia-monasterio-de-nuestra-s.png",
+      "ancho": 1.1,
+      "buscar_osm": [
+        "iglesia de nuestra senora de la soterrana",
+        "iglesia monasterio de nuestra senora de la soterrana"
+      ],
+      "nota": "La iglesia monasterio de Nuestra Señora de la Soterraña de Santa María la Real de Nieva, en la provincia española de Segovia, es un conjunto monumental de estilo gótico, construido a finales del siglo XIV y la primera mi",
+      "ilustracion_ia": {
+        "modelo": "cloudflare:@cf/black-forest-labs/flux-2-klein-4b",
+        "fecha": "2026-12-21",
+        "wikidata": "Q7068593",
+        "referencia": {
+          "fichero": "ClaustroyTorre.JPG",
+          "autor": "Osado",
+          "licencia": "Public domain",
+          "url": "https://commons.wikimedia.org/wiki/File:ClaustroyTorre.JPG"
+        }
+      }
+    },
+    {
+      "id": "sepulveda-puerta-fuerza",
+      "poblacion": "Sepúlveda",
+      "provincia": "Segovia",
+      "lat": 41.30249,
+      "lon": -3.7589,
+      "radio_km": 4,
+      "monumento": "Puerta de la Fuerza (muralla de Sepúlveda)",
+      "tipo": "puerta",
+      "ilustracion": "puerta-fuerza-sepulveda",
+      "buscar_osm": [
+        "puerta de la fuerza"
+      ],
+      "nota": "Puerta románica de la muralla (ss. XI-XII) sobre basamentos árabes, en ruinas al borde de las hoces del Duratón: arco central de medio punto con dovelas de sillar entre cubos rectangulares poco salientes, mampostería con esquinas de sillería y coronación desmochada."
+    },
+    {
+      "id": "fuentiduena-puerta-alfonso-viii",
+      "poblacion": "Fuentidueña",
+      "provincia": "Segovia",
+      "lat": 41.43914,
+      "lon": -3.97799,
+      "radio_km": 4,
+      "monumento": "Puerta de Alfonso VIII o de Trascastillo (muralla de Fuentidueña)",
+      "tipo": "puerta",
+      "ilustracion": "puerta-alfonso-viii-fuentiduena",
+      "buscar_osm": [
+        "puerta de alfonso viii",
+        "puerta de trascastillo"
+      ],
+      "nota": "La principal de las tres puertas de la muralla (ss. XII-XIII), en la cara sur: arco de medio punto entre dos cubos de sección cuadrada, altos y desmochados, con lienzo almenado a un lado."
     }
   ]
 }

@@ -197,6 +197,24 @@
       "lat": 41.11599,
       "lon": -1.4121,
       "archivo": "castillo-mayor-daroca.js"
+    },
+    {
+      "id": "puerta-fuerza-sepulveda",
+      "nombre": "Puerta de la Fuerza (Sepúlveda)",
+      "tipo": "puerta",
+      "poblacion": "Sepúlveda",
+      "lat": 41.30249,
+      "lon": -3.7589,
+      "archivo": "puerta-fuerza-sepulveda.js"
+    },
+    {
+      "id": "puerta-alfonso-viii-fuentiduena",
+      "nombre": "Puerta de Alfonso VIII (Fuentidueña)",
+      "tipo": "puerta",
+      "poblacion": "Fuentidueña",
+      "lat": 41.43914,
+      "lon": -3.97799,
+      "archivo": "puerta-alfonso-viii-fuentiduena.js"
     }
   ]
 }
