@@ -3,6 +3,12 @@
 Formato: [versiones semánticas](https://semver.org/lang/es/). La versión visible en la app sale de `app/js/version.js`.
 
 
+## [1.10.4] — 2026-12-22
+
+### Catálogo
+- Santa María la Real de Nieva: la entrada pasa a llamarse «claustro e iglesia del monasterio de la Soterraña» (tipo monasterio), para que el claustro salga con su nombre en el desplegable de la población y en el buscador de dibujos. OpenStreetMap no tiene el claustro como elemento propio. Su acuarela ya partía de una foto del claustro con la torre. Fuentes: turismocastillayleon.com, Caballero Escamilla (Cuadernos de Arte de la Universidad de Granada) y Gómez-Chacón.
+- Acuarelas del ilustrador automático: iglesia de San Miguel (Fuentidueña), iglesia de Santa Marina (Sacramenia) y nueva versión del castillo de Pedraza.
+
 ## [1.10.3] — 2026-12-22
 
 ### Dibujos nuevos

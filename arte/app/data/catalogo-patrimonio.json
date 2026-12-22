@@ -574,7 +574,7 @@
       ],
       "ilustracion_ia": {
         "modelo": "cloudflare:@cf/black-forest-labs/flux-2-klein-4b",
-        "fecha": "2026-12-21",
+        "fecha": "2026-12-22",
         "wikidata": "Q15108264",
         "referencia": {
           "fichero": "Pedraza Castillo 343.jpg",
@@ -645,16 +645,18 @@
       "lat": 41.06996,
       "lon": -4.40679,
       "radio_km": 6,
-      "monumento": "iglesia monasterio de Nuestra Señora de la Soterraña",
-      "tipo": "iglesia",
+      "monumento": "claustro e iglesia del monasterio de la Soterraña",
+      "tipo": "monasterio",
       "ilustracion": "iglesia",
       "imagen": "monumentos/santa-maria-la-real-de-nieva-iglesia-monasterio-de-nuestra-s.png",
       "ancho": 1.1,
       "buscar_osm": [
+        "claustro",
+        "monasterio de nuestra senora de la soterrana",
         "iglesia de nuestra senora de la soterrana",
         "iglesia monasterio de nuestra senora de la soterrana"
       ],
-      "nota": "La iglesia monasterio de Nuestra Señora de la Soterraña de Santa María la Real de Nieva, en la provincia española de Segovia, es un conjunto monumental de estilo gótico, construido a finales del siglo XIV y la primera mi",
+      "nota": "Monasterio dominico fundado en 1399 por Catalina de Lancaster: iglesia gótica con su torre y claustro gótico del s. XV, célebre por sus capiteles esculpidos (trabajos del campo, caza, escenas de construcción).",
       "ilustracion_ia": {
         "modelo": "cloudflare:@cf/black-forest-labs/flux-2-klein-4b",
         "fecha": "2026-12-21",
@@ -697,6 +699,61 @@
         "puerta de trascastillo"
       ],
       "nota": "La principal de las tres puertas de la muralla (ss. XII-XIII), en la cara sur: arco de medio punto entre dos cubos de sección cuadrada, altos y desmochados, con lienzo almenado a un lado."
+    },
+    {
+      "id": "fuentiduena-iglesia-de-san-miguel",
+      "poblacion": "Fuentidueña",
+      "lat": 41.44159,
+      "lon": -3.98026,
+      "radio_km": 6,
+      "monumento": "iglesia de San Miguel",
+      "tipo": "iglesia",
+      "ilustracion": "iglesia",
+      "imagen": "monumentos/fuentiduena-iglesia-de-san-miguel.png",
+      "ancho": 1.1,
+      "buscar_osm": [
+        "iglesia de san miguel"
+      ],
+      "nota": "La iglesia de San Miguel es una iglesia católica dedicada a San Miguel Arcángel sita en la localidad de Fuentidueña, en la provincia de Segovia, comunidad autónoma de Castilla y León, España.",
+      "ilustracion_ia": {
+        "modelo": "cloudflare:@cf/black-forest-labs/flux-2-klein-4b",
+        "fecha": "2026-12-22",
+        "wikidata": "Q18341707",
+        "referencia": {
+          "fichero": "IglesiaDeSanMiguelDeFuentidueñaHastialOccidental-rectangular.jpg",
+          "autor": "Rowanwindwhistler",
+          "licencia": "CC BY-SA 3.0",
+          "url": "https://commons.wikimedia.org/wiki/File:IglesiaDeSanMiguelDeFuentidue%C3%B1aHastialOccidental-rectangular.jpg"
+        }
+      }
+    },
+    {
+      "id": "sacramenia-iglesia-de-santa-marina-sacramenia",
+      "poblacion": "Sacramenia",
+      "lat": 41.49427,
+      "lon": -3.96102,
+      "radio_km": 6,
+      "monumento": "iglesia de Santa Marina (Sacramenia)",
+      "tipo": "iglesia",
+      "ilustracion": "iglesia",
+      "imagen": "monumentos/sacramenia-iglesia-de-santa-marina-sacramenia.png",
+      "ancho": 1.1,
+      "buscar_osm": [
+        "iglesia de santa marina",
+        "iglesia de santa marina sacramenia"
+      ],
+      "nota": "La iglesia de Santa Marina es una iglesia católica, de estilo románico que se encuentra en el municipio de Sacramenia, en la provincia de Segovia .",
+      "ilustracion_ia": {
+        "modelo": "cloudflare:@cf/black-forest-labs/flux-2-klein-4b",
+        "fecha": "2026-12-22",
+        "wikidata": "Q12176439",
+        "referencia": {
+          "fichero": "Sacramenia iglesia Santa Marina portico lou.jpg",
+          "autor": "Lourdes Cardenal",
+          "licencia": "CC BY-SA 3.0",
+          "url": "https://commons.wikimedia.org/wiki/File:Sacramenia_iglesia_Santa_Marina_portico_lou.jpg"
+        }
+      }
     }
   ]
 }

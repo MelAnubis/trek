@@ -11,10 +11,7 @@ siguiente entrega entera; al terminar, actualizar este fichero.
   `MelAnubis/trek` + `arte/app/data/`. Al cambiar de origen se descarta la copia sincronizada antigua.
 - Peticiones: siguen en el repo privado (renombrado a `deprecated_estodobajada-arte`) (Trek es público y en Trek los issues están desactivados).
   `docker-compose.yml` pone `ARTE_PETICION_REPO=MelAnubis/deprecated_estodobajada-arte`.
-- Última importación del ilustrador automático: commit 5babff1 del repo antiguo (22-12-2026;
-  antes 4636ba3). Importadas el 22-12: Pedraza (castillo), Castilnovo (castillo, suelto), Cantalejo
-  (San Andrés), Santa María la Real de Nieva (Soterraña) y acuarela para el castillo de Cuéllar (que
-  ya tenía dibujo vectorial propio: la acuarela pasa a ser la opción por defecto en ese pueblo).
+- Última importación del ilustrador automático: commit a109daf del repo antiguo (22-12-2026: Fuentidueña, Sacramenia y nueva acuarela de Pedraza).
 - **Pendiente de Juanma** (recordarlo cada noche hasta que lo confirme aquí): en el VPS,
   `git pull && docker compose up -d --build` (si el `.env` tiene `ARTE_REPO`, quitarlo). Decidir si
   el flujo «Ilustrar peticiones de dibujo» se queda en el repo antiguo (hoy sigue subiendo allí sus
