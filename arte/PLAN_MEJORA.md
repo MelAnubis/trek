@@ -11,7 +11,7 @@ siguiente entrega entera; al terminar, actualizar este fichero.
   `MelAnubis/trek` + `arte/app/data/`. Al cambiar de origen se descarta la copia sincronizada antigua.
 - Peticiones: siguen en el repo privado (renombrado a `deprecated_estodobajada-arte`) (Trek es público y en Trek los issues están desactivados).
   `docker-compose.yml` pone `ARTE_PETICION_REPO=MelAnubis/deprecated_estodobajada-arte`.
-- Última importación del ilustrador automático: commit a109daf del repo antiguo (22-12-2026: Fuentidueña, Sacramenia y nueva acuarela de Pedraza).
+- Última importación del ilustrador automático: commit a109daf del repo antiguo (22-12-2026: Fuentidueña, Sacramenia y nueva acuarela de Pedraza). Revisado el 23-12-2026: sin commits nuevos allí (su último flujo, el 22-12 a las 11:49 UTC; el de Trek ya funciona, último el 22-12 a las 20:43 UTC).
 - Ilustrador automático pasado a Trek (2026-12-22, Arte 1.11.0): `.github/workflows/arte-ilustrar.yml`.
   **Pendiente de Juanma**: (1) en Trek → Settings → Secrets and variables → Actions, crear
   `ARTE_ISSUES_TOKEN`, `GEMINI_API_KEY` y/o `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`;
@@ -59,8 +59,8 @@ composición y anotado en la cabecera del módulo.
 | 1 | Castillo de Frías | **Hecho** 2026-12-19 (v1.8.25) — `castillo-frias.js` |
 | 2 | Monasterio de San Salvador de Oña | **Hecho** 2026-12-20 (v1.8.26) — `monasterio-ona.js` |
 | 3 | Castillo Mayor de Daroca | **Hecho** 2026-12-21 (v1.8.27) — `castillo-mayor-daroca.js` |
-| 4 | Ermita de San Bernabé (Ojo Guareña) | Siguiente (aplazada el 22-12 por dos peticiones; 0 noches arrastrada) |
-| 5 | Catedral de Girona | Pendiente |
+| 4 | Ermita de San Bernabé (Ojo Guareña) | **Hecho** 2026-12-23 (v1.11.2) — `ermita-san-bernabe-ojo-guarena.js` |
+| 5 | Catedral de Girona | Siguiente (0 noches arrastrada) |
 | 6 | Mezquita-catedral de Córdoba | Pendiente |
 
 ## Notas y pendientes
@@ -82,10 +82,17 @@ composición y anotado en la cabecera del módulo.
   de base cuadrada con arco apuntado que preside, y muros de tapial. **Pendiente de contrastar**: si
   la torre que preside es la de Zoma (se dibujan aparte), el alzado del aljibe y el perfil real de la
   ruina; Commons y es.wikipedia no accesibles (url_not_found / permisos). No hubo fotos reales.
-- San Bernabé (siguiente): ermita excavada en la roca a la entrada de la cueva de Ojo Guareña
-  (Sotoscueva, Burgos), con pinturas murales; ver fachada (espadaña, porche, muro bajo la peña).
-  Fuentes: monumento natural Ojo Guareña (Junta CyL), es.wikipedia, románico digital, turismo
-  Merindades. Dibujo "suelto" (sin caserío).
+- San Bernabé (hecho, 2026-12-23): con dos o más fuentes, cerramiento de sillería en varias
+  «pequeñas fachadas» bajo un alto risco, escalinata, espadaña con campanas y cruz, púlpito en la
+  explanada (domuspucelae 2016, acampamos, spain.info, Junta CyL). La composición concreta
+  (pórtico de arco grande con portón, espadaña de dos troneras, cuerpo bajo a un agua, fachada en
+  la boca de la cueva con tronera y óculo) sale de dos fotos reales de domuspucelae (blogger
+  googleusercontent, accesibles). es.wikipedia (404 con ese título) y el PDF de la Merindad (403)
+  no se pudieron leer. Dibujo más alto de lo habitual (176 × 100) porque el abrigo de roca es lo
+  que lo hace reconocible; si en el mapa resulta grande, bajar con `scale(.9)` como otros.
+- Girona (siguiente; datos de memoria, a contrastar): fachada barroca con escalinata monumental, nave gótica única muy ancha,
+  campanario de la Torre de Carlomagno (románica) y torre barroca de la fachada con cúpula; buscar
+  fotos reales en blogs (blogger) o castillosnet si Commons no responde.
 - Herramienta de captura usada (en Node: importar playwright desde
   /opt/node-tools/node_modules/playwright/index.mjs): script que importa `illustrations.js` y `render.js`, carga los
   dibujos, aplica `setDrawStyle(STYLES[st].draw)` y `thumbDefs(st)` y captura con Playwright

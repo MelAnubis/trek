@@ -215,6 +215,14 @@
       "lat": 41.43914,
       "lon": -3.97799,
       "archivo": "puerta-alfonso-viii-fuentiduena.js"
+    },
+    {
+      "id": "ermita-san-bernabe-ojo-guarena",
+      "nombre": "Ermita de San Bernabé (Ojo Guareña)",
+      "tipo": "ermita",
+      "lat": 43.03437,
+      "lon": -3.66291,
+      "archivo": "ermita-san-bernabe-ojo-guarena.js"
     }
   ]
 }

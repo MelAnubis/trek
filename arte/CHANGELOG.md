@@ -3,6 +3,12 @@
 Formato: [versiones semánticas](https://semver.org/lang/es/). La versión visible en la app sale de `app/js/version.js`.
 
 
+## [1.11.2] — 2026-12-23
+
+### Dibujo nuevo
+- **Ermita de San Tirso y San Bernabé (Ojo Guareña, Merindad de Sotoscueva)**: ermita semirrupestre bajo el gran abrigo de caliza de la entrada de la cueva. De izquierda a derecha: el púlpito de piedra sobre su columna, el pórtico de sillería con su gran arco de medio punto cerrado por un portón de madera y tejado a dos aguas con bolas, la espadaña de dos troneras con campanas y remate con cruz, un cuerpo bajo de mampostería y, metida en la boca de la cueva, la fachada con puerta de medio punto, tronera con campana y óculo; delante, la escalinata. Fuentes: domuspucelae.blogspot.com (2016, texto y fotos), Junta de Castilla y León (Guía de lugares arqueológicos), spain.info y acampamos.com.
+- En el catálogo sustituye al dibujo tipológico de ermita como respaldo (la acuarela automática sigue siendo la imagen) y sale en el selector de dibujos (tipo ermita).
+
 ## [1.11.1] — 2026-12-22
 
 ### Acuarelas más visibles en el mapa
