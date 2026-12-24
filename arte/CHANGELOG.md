@@ -3,6 +3,12 @@
 Formato: [versiones semánticas](https://semver.org/lang/es/). La versión visible en la app sale de `app/js/version.js`.
 
 
+## [1.11.3] — 2026-12-24
+
+### Dibujo nuevo
+- **Catedral de Santa María (Girona)**: vista desde la plaza, al pie de la escalinata barroca de noventa peldaños en tres tramos con balaustradas. La fachada lisa con la portada-retablo de tres cuerpos y columnas pareadas (puerta entre san Pedro y san Pablo; la Virgen, san Jaime y san José; san Juan y san Narciso), los balcones con balaustrada a los lados del último tramo, el rosetón de 1733 bajo su frontón peraltado con la Esperanza y la Caridad, la galería de siete vanos y la cornisa doble; a la derecha, el campanario octogonal con sus cuerpos, campanas, cupulino y el ángel en lo alto. Fuentes: ca.wikipedia y es.wikipedia (Catedral de Girona), enciclopedia.cat y campaners.com.
+- En el catálogo sustituye al dibujo tipológico de catedral como respaldo (la acuarela automática sigue siendo la imagen) y sale en el selector de dibujos (tipo catedral).
+
 ## [1.11.2] — 2026-12-23
 
 ### Dibujo nuevo

@@ -11,7 +11,7 @@ siguiente entrega entera; al terminar, actualizar este fichero.
   `MelAnubis/trek` + `arte/app/data/`. Al cambiar de origen se descarta la copia sincronizada antigua.
 - Peticiones: siguen en el repo privado (renombrado a `deprecated_estodobajada-arte`) (Trek es público y en Trek los issues están desactivados).
   `docker-compose.yml` pone `ARTE_PETICION_REPO=MelAnubis/deprecated_estodobajada-arte`.
-- Última importación del ilustrador automático: commit a109daf del repo antiguo (22-12-2026: Fuentidueña, Sacramenia y nueva acuarela de Pedraza). Revisado el 23-12-2026: sin commits nuevos allí (su último flujo, el 22-12 a las 11:49 UTC; el de Trek ya funciona, último el 22-12 a las 20:43 UTC).
+- Última importación del ilustrador automático: commit a109daf del repo antiguo (22-12-2026: Fuentidueña, Sacramenia y nueva acuarela de Pedraza). Revisado el 23-12 y el 24-12-2026: sin commits nuevos allí (su último flujo, el 22-12 a las 11:49 UTC; el de Trek ya funciona, último el 22-12 a las 20:43 UTC).
 - Ilustrador automático pasado a Trek (2026-12-22, Arte 1.11.0): `.github/workflows/arte-ilustrar.yml`.
   **Pendiente de Juanma**: (1) en Trek → Settings → Secrets and variables → Actions, crear
   `ARTE_ISSUES_TOKEN`, `GEMINI_API_KEY` y/o `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`;
@@ -60,8 +60,8 @@ composición y anotado en la cabecera del módulo.
 | 2 | Monasterio de San Salvador de Oña | **Hecho** 2026-12-20 (v1.8.26) — `monasterio-ona.js` |
 | 3 | Castillo Mayor de Daroca | **Hecho** 2026-12-21 (v1.8.27) — `castillo-mayor-daroca.js` |
 | 4 | Ermita de San Bernabé (Ojo Guareña) | **Hecho** 2026-12-23 (v1.11.2) — `ermita-san-bernabe-ojo-guarena.js` |
-| 5 | Catedral de Girona | Siguiente (0 noches arrastrada) |
-| 6 | Mezquita-catedral de Córdoba | Pendiente |
+| 5 | Catedral de Girona | **Hecho** 2026-12-24 (v1.11.3) — `catedral-girona.js` |
+| 6 | Mezquita-catedral de Córdoba | Siguiente (0 noches arrastrada); última entrega del proyecto |
 
 ## Notas y pendientes
 - Frías: las torrecillas sobre modillones de la torre solo las da terranostrum.es (y se ven en
@@ -90,15 +90,26 @@ composición y anotado en la cabecera del módulo.
   googleusercontent, accesibles). es.wikipedia (404 con ese título) y el PDF de la Merindad (403)
   no se pudieron leer. Dibujo más alto de lo habitual (176 × 100) porque el abrigo de roca es lo
   que lo hace reconocible; si en el mapa resulta grande, bajar con `scale(.9)` como otros.
-- Girona (siguiente; datos de memoria, a contrastar): fachada barroca con escalinata monumental, nave gótica única muy ancha,
-  campanario de la Torre de Carlomagno (románica) y torre barroca de la fachada con cúpula; buscar
-  fotos reales en blogs (blogger) o castillosnet si Commons no responde.
+- Girona (hecho, 2026-12-24): con dos o más fuentes (ca/es.wikipedia, enciclopedia.cat), escalinata
+  de 90 peldaños en tres tramos con balaustradas, fachada de 41 × 19 m con retablo de tres cuerpos y
+  tres calles (estatuas por cuerpo, columnas pareadas), rosetón de 1733 con frontón peraltado y la
+  Esperanza y la Caridad, galería de siete vanos, cornisa doble, balcones laterales; campanario
+  octogonal a la **derecha** de la fachada (ca.wikipedia), unos 67 m, ángel giratorio; cupulino solo
+  por campaners.com. Los datos «de memoria» anteriores eran en parte erróneos: la torre de
+  Carlomagno es la románica del lado de la nave (no se ve desde la escalinata; no se dibuja).
+  **Pendiente de contrastar** con foto real: número de cuerpos y vanos del campanario, perfil del
+  cupulino, forma de columnas y remates (Commons/upload.wikimedia siguen bloqueados: error de
+  Wikimedia por curl; la composición sigue la acuarela IA hecha de su foto). Tamaño 130 × 173.
+- Córdoba (siguiente): elegir una vista reconocible y acotada (alminar-campanario de la Torre del
+  Alminar con la puerta del Perdón y el muro con puertas de arcos de herradura y almenas
+  escalonadas). Contrastar con dos fuentes; ver qué vista tomó la acuarela IA (su foto de Commons
+  en el catálogo).
 - Herramienta de captura usada (en Node: importar playwright desde
   /opt/node-tools/node_modules/playwright/index.mjs): script que importa `illustrations.js` y `render.js`, carga los
   dibujos, aplica `setDrawStyle(STYLES[st].draw)` y `thumbDefs(st)` y captura con Playwright
   acuarela, sepia y tinta en una fila (no se guarda en el repo).
 
-## Nuevos candidatos (22-12-2026)
+## Nuevos candidatos (22-12-2026; siguiente proyecto al terminar Córdoba)
 - Las cuatro acuarelas IA importadas el 22-12 (Pedraza, Castilnovo, Cantalejo, Soterraña) son de la
   misma zona (Segovia norte) que las dos puertas: cuando acabe el proyecto 1, un proyecto 4
   «dibujo vectorial propio para las acuarelas IA de Segovia» tendría mucho impacto (son pueblos de
