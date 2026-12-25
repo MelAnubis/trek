@@ -232,6 +232,15 @@
       "lat": 41.98751,
       "lon": 2.82634,
       "archivo": "catedral-girona.js"
+    },
+    {
+      "id": "mezquita-cordoba",
+      "nombre": "Mezquita-catedral de Córdoba (torre y Puerta del Perdón)",
+      "tipo": "catedral",
+      "poblacion": "Córdoba",
+      "lat": 37.87902,
+      "lon": -4.77954,
+      "archivo": "mezquita-cordoba.js"
     }
   ]
 }

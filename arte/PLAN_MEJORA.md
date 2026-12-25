@@ -11,7 +11,7 @@ siguiente entrega entera; al terminar, actualizar este fichero.
   `MelAnubis/trek` + `arte/app/data/`. Al cambiar de origen se descarta la copia sincronizada antigua.
 - Peticiones: siguen en el repo privado (renombrado a `deprecated_estodobajada-arte`) (Trek es público y en Trek los issues están desactivados).
   `docker-compose.yml` pone `ARTE_PETICION_REPO=MelAnubis/deprecated_estodobajada-arte`.
-- Última importación del ilustrador automático: commit a109daf del repo antiguo (22-12-2026: Fuentidueña, Sacramenia y nueva acuarela de Pedraza). Revisado el 23-12 y el 24-12-2026: sin commits nuevos allí (su último flujo, el 22-12 a las 11:49 UTC; el de Trek ya funciona, último el 22-12 a las 20:43 UTC).
+- Última importación del ilustrador automático: commit a109daf del repo antiguo (22-12-2026: Fuentidueña, Sacramenia y nueva acuarela de Pedraza). Revisado el 23-12, el 24-12 y el 25-12-2026: sin commits nuevos allí (su último flujo, el 22-12 a las 11:49 UTC; el de Trek ya funciona, último el 22-12 a las 20:43 UTC).
 - Ilustrador automático pasado a Trek (2026-12-22, Arte 1.11.0): `.github/workflows/arte-ilustrar.yml`.
   **Pendiente de Juanma**: (1) en Trek → Settings → Secrets and variables → Actions, crear
   `ARTE_ISSUES_TOKEN`, `GEMINI_API_KEY` y/o `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`;
@@ -37,7 +37,7 @@ siguiente entrega entera; al terminar, actualizar este fichero.
 - Hasta el 18-12 hubo diez noches seguidas de retoques mínimos de dibujos ya hechos.
 
 ## Proyectos valorados
-1. **Elegido — Dibujo vectorial propio para los seis monumentos que solo tienen acuarela IA.**
+1. **Hecho (19-12 a 25-12-2026) — Dibujo vectorial propio para los seis monumentos que solo tenían acuarela IA.**
    Son monumentos que Juanma pidió (salen en sus mapas reales). La acuarela PNG no cambia con los
    estilos (en los contemporáneos se ve fuera de paleta) y es una interpretación de IA de una foto;
    el respaldo actual es el castillo/catedral/monasterio genérico. Con dibujo propio, el monumento
@@ -61,7 +61,9 @@ composición y anotado en la cabecera del módulo.
 | 3 | Castillo Mayor de Daroca | **Hecho** 2026-12-21 (v1.8.27) — `castillo-mayor-daroca.js` |
 | 4 | Ermita de San Bernabé (Ojo Guareña) | **Hecho** 2026-12-23 (v1.11.2) — `ermita-san-bernabe-ojo-guarena.js` |
 | 5 | Catedral de Girona | **Hecho** 2026-12-24 (v1.11.3) — `catedral-girona.js` |
-| 6 | Mezquita-catedral de Córdoba | Siguiente (0 noches arrastrada); última entrega del proyecto |
+| 6 | Mezquita-catedral de Córdoba | **Hecho** 2026-12-25 (v1.11.4) — `mezquita-cordoba.js` |
+
+**Proyecto 1 terminado** (2026-12-25): los 25 primeros monumentos del catálogo tienen dibujo propio.
 
 ## Notas y pendientes
 - Frías: las torrecillas sobre modillones de la torre solo las da terranostrum.es (y se ven en
@@ -100,17 +102,50 @@ composición y anotado en la cabecera del módulo.
   **Pendiente de contrastar** con foto real: número de cuerpos y vanos del campanario, perfil del
   cupulino, forma de columnas y remates (Commons/upload.wikimedia siguen bloqueados: error de
   Wikimedia por curl; la composición sigue la acuarela IA hecha de su foto). Tamaño 130 × 173.
-- Córdoba (siguiente): elegir una vista reconocible y acotada (alminar-campanario de la Torre del
-  Alminar con la puerta del Perdón y el muro con puertas de arcos de herradura y almenas
-  escalonadas). Contrastar con dos fuentes; ver qué vista tomó la acuarela IA (su foto de Commons
-  en el catálogo).
+- Córdoba (hecho, 2026-12-25): vista desde la calle Cardenal Herrero: torre campanario en el
+  centro con la Puerta del Perdón en su base y los muros con contrafuertes y almenas escalonadas a
+  los lados (cipreses y palmeras del patio asomando). Con dos o más fuentes: 54 m, cuerpo de
+  campanas de Hernán Ruiz III con serliana por cara, cuerpo del reloj de Sequero (1616-17),
+  linterna y san Rafael de 1664, portada mudéjar de 1377 con arco apuntado ligeramente de
+  herradura, cornisa con triglifos y Padre Eterno de Vidal (1650), almenas escalonadas y
+  contrafuertes. Proporciones de los cuerpos y forma de la portada, de dos fotos reales de
+  homepages.bluffton.edu (accesibles; Commons sigue sin responder a la API). **Pendiente de
+  contrastar**: número de vanos y pináculos por cuerpo, ventanas y escudos del segundo cuerpo,
+  esferas del reloj (no se dibujan) y ritmo real de contrafuertes y almenas junto a la portada.
+  Tamaño 150 × 142. La acuarela IA parte de una foto aérea: el dibujo no la sigue.
 - Herramienta de captura usada (en Node: importar playwright desde
   /opt/node-tools/node_modules/playwright/index.mjs): script que importa `illustrations.js` y `render.js`, carga los
   dibujos, aplica `setDrawStyle(STYLES[st].draw)` y `thumbDefs(st)` y captura con Playwright
   acuarela, sepia y tinta en una fila (no se guarda en el repo).
 
-## Nuevos candidatos (22-12-2026; siguiente proyecto al terminar Córdoba)
-- Las cuatro acuarelas IA importadas el 22-12 (Pedraza, Castilnovo, Cantalejo, Soterraña) son de la
-  misma zona (Segovia norte) que las dos puertas: cuando acabe el proyecto 1, un proyecto 4
-  «dibujo vectorial propio para las acuarelas IA de Segovia» tendría mucho impacto (son pueblos de
-  rutas reales de Juanma). castillosnet.org sirve fotos reales cuando Commons no responde.
+## Proyecto 2 (elegido el 25-12-2026): dibujo propio para las acuarelas IA de Segovia
+Inventario del catálogo a 25-12-2026 (34 entradas): 26 con dibujo propio; 7 con dibujo tipológico
+de respaldo y acuarela IA, todas de las peticiones de noviembre-diciembre en el nordeste de
+Segovia (Sotosalbos, Pedraza, Castilnovo, Cantalejo, Santa María la Real de Nieva, Fuentidueña,
+Sacramenia). Rutas GPX en el repo: solo la muestra de Arévalo.
+
+Propuestas valoradas:
+1. **Elegido — dibujo vectorial propio para esas 7 acuarelas IA.** Son los pueblos de las rutas
+   que Juanma está haciendo ahora (las últimas peticiones); con dibujo propio salen fieles en los
+   ocho estilos y en el selector. Solo datos (`app/data`): llega sin reconstruir. Una por noche.
+2. Familia de iglesias románicas/mudéjares genéricas en `illustrations.js` (ábside semicircular,
+   espadaña o torre, galería porticada segoviana): mejoraría muchos pueblos a la vez, pero pide
+   reconstruir Trek. Buen proyecto 3; lo que se aprenda dibujando Sotosalbos, Sacramenia y
+   Fuentidueña (románico segoviano con galería) sirve de base.
+3. Contrastar con fotos reales los pendientes de Oña, Daroca y Girona (calidad, poco impacto nuevo).
+
+Entregas (castillosnet.org y homepages.bluffton.edu sirven fotos reales; Commons no responde):
+
+| # | Monumento | Estado |
+|---|-----------|--------|
+| 1 | Iglesia de San Miguel (Sotosalbos): románica con galería porticada | Siguiente (0 noches) |
+| 2 | Castillo de Pedraza | Pendiente |
+| 3 | Castillo de Castilnovo (suelto) | Pendiente |
+| 4 | Iglesia de San Miguel (Fuentidueña) | Pendiente |
+| 5 | Iglesia de Santa Marina (Sacramenia) | Pendiente |
+| 6 | Iglesia de San Andrés (Cantalejo) | Pendiente |
+| 7 | Claustro e iglesia de la Soterraña (Santa María la Real de Nieva) | Pendiente |
+
+Regla como en el proyecto 1: la acuarela sigue siendo la `imagen`; se cambia `ilustracion` al id
+nuevo y se añade al índice. Ojo: la Soterraña tiene `ilustracion` = `iglesia` pero `tipo` =
+`monasterio`.

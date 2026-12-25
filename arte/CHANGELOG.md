@@ -3,6 +3,12 @@
 Formato: [versiones semánticas](https://semver.org/lang/es/). La versión visible en la app sale de `app/js/version.js`.
 
 
+## [1.11.4] — 2026-12-25
+
+### Dibujo nuevo
+- **Mezquita-catedral de Córdoba**: vista desde la calle, con la torre campanario en el centro (54 m, sobre el alminar de Abd al-Rahman III): cuerpo bajo, segundo cuerpo con dos ventanas y balcón, cuerpo de campanas con serliana (arco de medio punto entre dos vanos adintelados, con campanas), cuerpo del reloj, linterna con cupulino y el san Rafael dorado; balaustradas con pináculos en cada cuerpo. En su base, la Puerta del Perdón (1377): arco apuntado de herradura con alfiz de yeserías, escudos en las enjutas, pilares con arcos lobulados ciegos y hojas de bronce, bajo la gran cornisa de triglifos con el Padre Eterno (1650). A los lados, los muros con contrafuertes y almenas escalonadas, y los cipreses y palmeras del patio de los Naranjos asomando. Fuentes: mezquita-catedraldecordoba.es (torre campanario y guía del cabildo), artencordoba.com (torre y Puerta del Perdón), en.wikipedia (Mosque–Cathedral of Córdoba), material didáctico de la Junta de Andalucía; fotos de la torre y de la portada en homepages.bluffton.edu.
+- En el catálogo sustituye al dibujo tipológico de catedral como respaldo (la acuarela automática sigue siendo la imagen) y sale en el selector de dibujos (tipo catedral). Con él terminan los seis dibujos propios de las primeras acuarelas automáticas.
+
 ## [1.11.3] — 2026-12-24
 
 ### Dibujo nuevo

@@ -458,7 +458,7 @@
       "radio_km": 6,
       "monumento": "Mezquita-catedral de Córdoba",
       "tipo": "catedral",
-      "ilustracion": "catedral",
+      "ilustracion": "mezquita-cordoba",
       "imagen": "monumentos/cordoba-mezquita-catedral-de-cordoba.png",
       "ancho": 1.1,
       "buscar_osm": [
