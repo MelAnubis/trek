@@ -811,28 +811,135 @@ export function exportGpx(userId: number, deviceId: number, from: string, to: st
 
 const MOTION_TO_MODE: Record<string, string> = { cycling: 'cycling', walking: 'walking', running: 'running', driving: 'driving', automotive: 'driving' };
 
+/** The most places each side of a line is compared at: the alignment costs this squared. */
+const ALIGN_MAX = 2000;
+/** The closest those places are, in metres: below this the fixes' own noise decides. */
+const ALIGN_STEP_M = 10;
+
+/** Metres run at each point of a path, from its first. */
+function runningM(path: { lat: number; lng: number }[]): number[] {
+  const out = [0];
+  for (let i = 1; i < path.length; i++) out.push(out[i - 1] + haversineM(path[i - 1].lat, path[i - 1].lng, path[i].lat, path[i].lng));
+  return out;
+}
+
+/**
+ * Where along a line each of the fixes was taken, in metres from its start.
+ * Line and fixes are the same journey in the same order, so they are aligned
+ * as a whole (dynamic time warping): the pairing with the least distance in
+ * all, in which neither ever goes back. Going there and back by the same way,
+ * loops, hairpins and stops all come out right, which looking for the nearest
+ * fix one step at a time cannot do: it stops for good at the first fix whose
+ * next one is further away. Fixes far from the line are left out.
+ */
+function fixesAlong(line: { lat: number; lng: number }[], lineM: number[], points: TrackPoint[]): { at: number; fix: number }[] {
+  const lineLen = lineM[lineM.length - 1];
+  const pointsM = runningM(points);
+  const step = Math.max(ALIGN_STEP_M, Math.max(lineLen, pointsM[pointsM.length - 1]) / ALIGN_MAX);
+
+  // The line at even distances, whatever its own points: a straight road has few of them.
+  const n = Math.max(1, Math.ceil(lineLen / step));
+  const places: { lat: number; lng: number; at: number }[] = [];
+  for (let k = 0, i = 0; k <= n; k++) {
+    const at = lineLen * k / n;
+    while (i < line.length - 2 && lineM[i + 1] < at) i++;
+    const span = lineM[i + 1] - lineM[i];
+    const f = span > 0 ? Math.min(1, (at - lineM[i]) / span) : 0;
+    places.push({ lat: line[i].lat + (line[i + 1].lat - line[i].lat) * f, lng: line[i].lng + (line[i + 1].lng - line[i].lng) * f, at });
+  }
+  // The fixes about as far apart, so a long stop weighs no more than passing by.
+  const fixes = [0];
+  for (let i = 1; i < points.length; i++) {
+    const last = points[fixes[fixes.length - 1]];
+    if (i === points.length - 1 || haversineM(last.lat, last.lng, points[i].lat, points[i].lng) >= step) fixes.push(i);
+  }
+
+  // Flat metres are enough to compare, and far cheaper than a haversine for each of the pairs.
+  const ky = 111_195;
+  const kx = ky * Math.cos(line[0].lat * Math.PI / 180);
+  const X = places.map(p => p.lng * kx), Y = places.map(p => p.lat * ky);
+  const dist = (f: number, k: number) => Math.hypot(points[fixes[f]].lng * kx - X[k], points[fixes[f]].lat * ky - Y[k]);
+
+  const w = places.length;
+  /** How each pair was reached: 0 both moved on, 1 only the fix, 2 only the line. */
+  const from = new Uint8Array(fixes.length * w);
+  let prev = new Float64Array(w), cur = new Float64Array(w);
+  for (let f = 0; f < fixes.length; f++) {
+    for (let k = 0; k < w; k++) {
+      let best = f === 0 && k === 0 ? 0 : Infinity;
+      let how = 0;
+      if (f > 0 && k > 0) best = prev[k - 1];
+      if (f > 0 && prev[k] < best) { best = prev[k]; how = 1; }
+      if (k > 0 && cur[k - 1] < best) { best = cur[k - 1]; how = 2; }
+      cur[k] = best + dist(f, k);
+      from[f * w + k] = how;
+    }
+    [prev, cur] = [cur, prev];
+  }
+
+  // Back from the end: each fix goes to the closest of the places it was paired with.
+  const near = fixes.map(() => ({ k: 0, d: Infinity }));
+  for (let f = fixes.length - 1, k = w - 1; ;) {
+    const d = dist(f, k);
+    if (d < near[f].d) near[f] = { k, d };
+    if (f === 0 && k === 0) break;
+    const how = from[f * w + k];
+    if (how !== 2) f--;
+    if (how !== 1) k--;
+  }
+  const all = near.map(({ k, d }, f) => ({ at: places[k].at, fix: fixes[f], d }));
+  const close = all.filter(a => a.d <= Math.max(100, 3 * step));
+  return close.length ? close : all;
+}
+
+/** The value at `x` of the straight lines joining `known` (in order of x), flat beyond its ends; `x` asked in rising order. */
+function joinedAt(known: { x: number; v: number }[]): (x: number) => number | null {
+  let i = 0;
+  return x => {
+    if (!known.length) return null;
+    while (i < known.length - 1 && known[i + 1].x <= x) i++;
+    const a = known[i], b = known[i + 1];
+    if (!b || x <= a.x) return a.v;
+    return a.v + (b.v - a.v) * (x - a.x) / (b.x - a.x);
+  };
+}
+
+/**
+ * A drawn line (the track as matched to streets and paths, 5.7.3) given the
+ * time and altitude of the recorded fixes: each fix is placed along the line
+ * (fixesAlong) and the points between two of them take what lies between.
+ */
+export function lineWithFixes(line: [number, number][], points: TrackPoint[]): { lat: number; lng: number; ele: number | null; time: string | null }[] {
+  const path = line.map(([lat, lng]) => ({ lat, lng }));
+  const kept = withoutSpikes(points);
+  if (path.length < 2 || !kept.length) return path.map(p => ({ ...p, ele: null, time: null }));
+  const alts = steadyAltitudes(kept);
+  const lineM = runningM(path);
+  const eles: { x: number; v: number; n: number }[] = [];
+  const times: { x: number; v: number }[] = [];
+  for (const { at, fix } of fixesAlong(path, lineM, kept)) {
+    const alt = alts[fix];
+    const last = eles[eles.length - 1];
+    // Several fixes at one place: their mean.
+    if (alt != null && last?.x === at) { last.n++; last.v += (alt - last.v) / last.n; }
+    else if (alt != null) eles.push({ x: at, v: alt, n: 1 });
+    const t = Date.parse(kept[fix].ts);
+    if (Number.isFinite(t)) times.push({ x: at, v: t });
+  }
+  const eleAt = joinedAt(eles);
+  const timeAt = joinedAt(times);
+  return path.map((p, i) => {
+    const ele = eleAt(lineM[i]);
+    const time = timeAt(lineM[i]);
+    return { ...p, ele: ele == null ? null : Math.round(ele * 10) / 10, time: time == null ? null : new Date(time).toISOString() };
+  });
+}
+
 /**
  * Save a stretch of the track as a route of a trip (a gpx_tracks row), so it
  * shows on the trip, the journey and the Studio like any uploaded GPX.
  * `saveTrack` is the GPX tab's own writer, so stats are computed the same way.
  */
-/**
- * A drawn line (the track as matched to streets and paths, 5.7.3) given the
- * time and altitude of the recorded fix nearest each of its points. Both run
- * the same way along the day, so the nearest fix is found by walking forward
- * through the fixes with the line rather than searching all of them each time.
- */
-export function lineWithFixes(line: [number, number][], points: TrackPoint[]): { lat: number; lng: number; ele: number | null; time: string | null }[] {
-  let j = 0;
-  const alts = steadyAltitudes(points);
-  return line.map(([lat, lng]) => {
-    while (j < points.length - 1
-      && haversineM(lat, lng, points[j + 1].lat, points[j + 1].lng) <= haversineM(lat, lng, points[j].lat, points[j].lng)) j++;
-    const p = points[j];
-    return { lat, lng, ele: alts[j] ?? null, time: p?.ts ?? null };
-  });
-}
-
 export function saveAsRoute(
   userId: number, deviceId: number,
   opts: { from: string; to: string; tripId: number; dayId?: number | null; name?: string; maxAccuracy?: number; line?: [number, number][] },
