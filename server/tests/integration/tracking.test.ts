@@ -409,6 +409,30 @@ describe('Lost points (5.7.9)', () => {
     const bad = await request(app).post(`/api/tracking/devices/${device.id}/save-planner`).send({ ...body, line: [[1, 2]] }).set('Cookie', authCookie(user.id));
     expect(bad.status).toBe(400);
   });
+
+  it('TRACKING-024b — a ride up and back saved along the ways keeps its whole profile, past a stop where the phone wobbled', async () => {
+    const { user } = createUser(testDb);
+    const { device, token } = await newDevice(user.id);
+    // 4 km north climbing 400 m and back by the same way, a fix every 40 m; the phone wobbles for a while near the start.
+    const up = Array.from({ length: 101 }, (_, i) => ({ lat: 40.72 + i * 0.00036, altitude: 900 + i * 4 }));
+    const wobble = Array.from({ length: 12 }, (_, i) => ({ lat: up[10].lat + (i % 2 ? -0.0001 : 0.0001), altitude: 940 }));
+    const ride = [...up.slice(0, 11), ...wobble, ...up.slice(11), ...up.slice(0, -1).reverse()];
+    const t0 = Date.parse('2026-11-02T11:00:00Z');
+    const at = (i: number) => new Date(t0 + i * 10_000).toISOString();
+    await send(token, ride.map((p, i) => point(-3.92, p.lat, at(i), { altitude: p.altitude })));
+    // The line along the way: 5 m to the side, a point every 10 m, there and back.
+    const there = Array.from({ length: 401 }, (_, i) => [40.72 + i * 0.00009, -3.91994] as [number, number]);
+    const line = [...there, ...there.slice(0, -1).reverse()];
+    const res = await request(app).post(`/api/tracking/devices/${device.id}/save-planner`)
+      .send({ from: at(0), to: at(ride.length - 1), line }).set('Cookie', authCookie(user.id));
+    expect(res.status).toBe(201);
+    const row = testDb.prepare('SELECT * FROM planner_routes WHERE id = ?').get(res.body.routeId) as Record<string, unknown>;
+    const pts = JSON.parse(row.points_json as string) as [number, number, number][];
+    expect(pts).toHaveLength(line.length);
+    for (const [lat, , ele] of pts) expect(Math.abs(ele - (900 + (lat - 40.72) / 0.00036 * 4))).toBeLessThan(8);
+    expect(row.elevation_gain).toBeGreaterThan(380);
+    expect(row.elevation_loss).toBeGreaterThan(380);
+  });
 });
 
 describe('Reliable figures (5.7.27)', () => {
