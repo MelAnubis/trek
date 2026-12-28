@@ -3,6 +3,12 @@
 Formato: [versiones semánticas](https://semver.org/lang/es/). La versión visible en la app sale de `app/js/version.js`.
 
 
+## [1.11.5] — 2026-12-28
+
+### Dibujo nuevo
+- **Iglesia de San Miguel Arcángel (Sotosalbos)**: vista desde el sur, con su famosa galería porticada de sillería dorada: la portada de cinco arquivoltas en el centro, la arquería del oeste (tres arcos, dos de ellos ligeramente apuntados) y la del este (cuatro de medio punto), sobre columnas pareadas con capiteles dobles, y la cornisa de canecillos bajo el tejado de la galería; detrás, el muro de la nave con su cornisa y el tejado, y a la derecha la torre maciza con su cuerpo de arcos sobre columna, el cuerpo de campanas y el tejado bajo con veleta. Fuentes: terranostrum.es, es.wikipedia (Iglesia de San Miguel, Sotosalbos), turismocastillayleon.com (texto y foto), spain.info y guiarepsol.com.
+- En el catálogo sustituye al dibujo tipológico de iglesia como respaldo (la acuarela automática sigue siendo la imagen) y sale en el selector de dibujos (tipo iglesia). Primera entrega del proyecto de dibujos propios para las acuarelas automáticas de Segovia.
+
 ## [1.11.4] — 2026-12-25
 
 ### Dibujo nuevo

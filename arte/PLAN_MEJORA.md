@@ -11,7 +11,7 @@ siguiente entrega entera; al terminar, actualizar este fichero.
   `MelAnubis/trek` + `arte/app/data/`. Al cambiar de origen se descarta la copia sincronizada antigua.
 - Peticiones: siguen en el repo privado (renombrado a `deprecated_estodobajada-arte`) (Trek es público y en Trek los issues están desactivados).
   `docker-compose.yml` pone `ARTE_PETICION_REPO=MelAnubis/deprecated_estodobajada-arte`.
-- Última importación del ilustrador automático: commit a109daf del repo antiguo (22-12-2026: Fuentidueña, Sacramenia y nueva acuarela de Pedraza). Revisado el 23-12, el 24-12 y el 25-12-2026: sin commits nuevos allí (su último flujo, el 22-12 a las 11:49 UTC; el de Trek ya funciona, último el 22-12 a las 20:43 UTC).
+- Última importación del ilustrador automático: commit a109daf del repo antiguo (22-12-2026: Fuentidueña, Sacramenia y nueva acuarela de Pedraza). Revisado el 23-12, el 24-12, el 25-12 y el 28-12-2026: sin commits nuevos allí (su último flujo, el 22-12 a las 11:49 UTC; el de Trek ya funciona, último el 22-12 a las 20:43 UTC).
 - Ilustrador automático pasado a Trek (2026-12-22, Arte 1.11.0): `.github/workflows/arte-ilustrar.yml`.
   **Pendiente de Juanma**: (1) en Trek → Settings → Secrets and variables → Actions, crear
   `ARTE_ISSUES_TOKEN`, `GEMINI_API_KEY` y/o `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`;
@@ -138,8 +138,8 @@ Entregas (castillosnet.org y homepages.bluffton.edu sirven fotos reales; Commons
 
 | # | Monumento | Estado |
 |---|-----------|--------|
-| 1 | Iglesia de San Miguel (Sotosalbos): románica con galería porticada | Siguiente (0 noches) |
-| 2 | Castillo de Pedraza | Pendiente |
+| 1 | Iglesia de San Miguel (Sotosalbos): románica con galería porticada | **Hecho** 2026-12-28 (v1.11.5) — `iglesia-san-miguel-sotosalbos.js` |
+| 2 | Castillo de Pedraza | Siguiente (0 noches) |
 | 3 | Castillo de Castilnovo (suelto) | Pendiente |
 | 4 | Iglesia de San Miguel (Fuentidueña) | Pendiente |
 | 5 | Iglesia de Santa Marina (Sacramenia) | Pendiente |
@@ -149,3 +149,19 @@ Entregas (castillosnet.org y homepages.bluffton.edu sirven fotos reales; Commons
 Regla como en el proyecto 1: la acuarela sigue siendo la `imagen`; se cambia `ilustracion` al id
 nuevo y se añade al índice. Ojo: la Soterraña tiene `ilustracion` = `iglesia` pero `tipo` =
 `monasterio`.
+
+### Notas del proyecto 2
+- Sotosalbos (hecho, 2026-12-28): con dos o más fuentes (terranostrum.es, es.wikipedia,
+  turismocastillayleon.com, spain.info, guiarepsol.com): galería sur de sillería con entrada al sur
+  y otra al este; arquería oeste de tres arcos (dos ligeramente apuntados, uno de medio punto) y
+  este de cuatro de medio punto, columnas pareadas con capiteles dobles, cornisa de canecillos con
+  metopas; torre maciza casi cuadrada junto al muro norte de la cabecera, con arquerías. La
+  composición (portada saliente de varias arquivoltas, tejado de la nave a cuatro aguas, torre con
+  dos arcos sobre columna y dos vanos adintelados por cara y tejado bajo) sale de una **foto real**
+  de turismocastillayleon.com (`…/iglesia-san-miguel-644f.ficheros/39299-40612_SX_0_bic.jpg`,
+  accesible con curl; buena vía para los demás monumentos de Segovia). En la foto el cuarto arco
+  del este queda tapado por un ciprés: se dibuja según el texto. **De composición**: qué dos arcos
+  del oeste son los apuntados y el número de arquivoltas. Ancho 176 (con el pino); el catálogo ya
+  tenía `ancho` 1.1.
+- Commons sigue devolviendo «too many requests» a la API (28-12).
+

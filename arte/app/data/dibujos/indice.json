@@ -241,6 +241,15 @@
       "lat": 37.87902,
       "lon": -4.77954,
       "archivo": "mezquita-cordoba.js"
+    },
+    {
+      "id": "iglesia-san-miguel-sotosalbos",
+      "nombre": "Iglesia de San Miguel (Sotosalbos)",
+      "tipo": "iglesia",
+      "poblacion": "Sotosalbos",
+      "lat": 41.03508,
+      "lon": -3.94356,
+      "archivo": "iglesia-san-miguel-sotosalbos.js"
     }
   ]
 }
